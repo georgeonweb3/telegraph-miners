@@ -1,0 +1,88 @@
+version: '1'
+kind: miner
+slug: agbe-ip-geo
+protocol: generic
+name: Agbe IP Geolocation (ipwho.is)
+description: IP address geolocation from the free ipwho.is API (no key). Call /{ip}; returns country, region, city,
+  latitude, longitude and connection ISP/ASN in one small JSON object, e.g. 8.8.8.8 -> United States, California,
+  San Jose, 37.3393939, -121.8949553.
+base_url: https://ipwho.is
+docs:
+  website: https://ipwho.is
+  documentation: https://ipwho.is/documentation
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /lookup
+  external_path: /{ip}
+  method: GET
+  description: Geolocate one public IP address. The ip path segment is the bare IPv4 or IPv6 address, e.g. 8.8.8.8
+    or 1.1.1.1, no scheme or port. Returns {ip, success, country, country_code, region, city, latitude, longitude,
+    connection:{asn, org, isp}}. Report country, city, latitude and longitude exactly as returned; isp is connection.isp
+    (fall back to connection.org). If success is false, say the address could not be located instead of inventing
+    a place. Anycast addresses resolve to the provider's registered location.
+  intents:
+  - IP_GEOLOCATION_GENERAL
+  params:
+    path:
+      required:
+      - name: ip
+        type: string
+        intents:
+        - '*'
+        description: Bare public IP address, e.g. 8.8.8.8. No scheme, port or path.
+intent_mapping:
+  IP_GEOLOCATION_GENERAL:
+    endpoint: /lookup
+    input:
+      ip:
+        from: ip
+        how: Bare IP address exactly as given.
+    output:
+      ip:
+        path: ip
+      country:
+        path: country
+      city:
+        path: city
+      latitude:
+        path: latitude
+        how: Decimal degrees exactly as returned.
+      longitude:
+        path: longitude
+        how: Decimal degrees exactly as returned.
+      isp:
+        path: connection.isp
+        how: Network operator; fall back to connection.org.
+input_schema:
+  type: object
+  required:
+  - ip
+  properties:
+    ip:
+      type: string
+output_schema:
+  type: object
+  properties:
+    country:
+      type: string
+    city:
+      type: string
+    latitude:
+      type: number
+    longitude:
+      type: number
+    connection:
+      type: object
+semantics:
+  supported_intents:
+  - IP_GEOLOCATION_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: 'ipwho.is free tier: keep under 2 requests per second.'
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 3600
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

@@ -1,0 +1,110 @@
+version: '1'
+kind: miner
+slug: agbe-federal-register
+protocol: generic
+name: Agbe US Federal Register Monitor
+description: US federal regulatory document monitoring from the official Federal Register API (no key). Search by
+  term; returns count of matching documents and the newest results with title, type, publication_date and html_url,
+  field-selected so the response stays small. Primary-source US rulemaking evidence.
+base_url: https://www.federalregister.gov
+docs:
+  website: https://www.federalregister.gov
+  documentation: https://www.federalregister.gov/developers/documentation/api/v1
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /api/v1/documents.json
+  external_path: /api/v1/documents.json
+  method: GET
+  description: Search US Federal Register documents (rules, proposed rules, notices) by topic. Call with conditions[term]
+    set to short search keywords naming the company, product or concern (e.g. climate disclosure, stablecoin, PFAS),
+    per_page=3, order=newest, and fields[] repeated for title, publication_date, html_url, type. Returns {count,
+    total_pages, results:[{title, type, publication_date, html_url}]}. filing_count is count (10000 means at least
+    10000 matches). filings are the result titles with their type and publication_date, newest first; urls are the
+    html_url values in the same order. Only report documents present in results.
+  intents:
+  - REGULATORY_FILING_MONITOR_GENERAL
+  params:
+    query:
+      required:
+      - name: conditions[term]
+        type: string
+        intents:
+        - '*'
+        description: Short search keywords, e.g. climate disclosure or stablecoin. Not a full sentence, no period
+          words.
+      - name: per_page
+        type: integer
+        intents:
+        - '*'
+        description: Always 3.
+      - name: order
+        type: string
+        intents:
+        - '*'
+        description: Always exactly newest.
+      - name: fields[]
+        type: string
+        intents:
+        - '*'
+        description: Always repeat fields[] for title, publication_date, html_url and type to keep the response
+          small.
+intent_mapping:
+  REGULATORY_FILING_MONITOR_GENERAL:
+    endpoint: /api/v1/documents.json
+    input:
+      conditions[term]:
+        from: entity
+        how: Short keywords naming the company, product or concern. Leave the period out.
+      per_page:
+        from: const
+        value: 3
+      order:
+        from: const
+        value: newest
+      fields[]:
+        from: const
+        value: title
+    output:
+      entity:
+        path: description
+        how: Name the topic searched.
+      filing_count:
+        path: count
+        how: Matching documents; 10000 means at least 10000.
+      filings:
+        path: results
+        how: Titles of newest documents with type and publication_date, newest first.
+      urls:
+        path: results
+        how: html_url of each result, same order as filings.
+input_schema:
+  type: object
+  required:
+  - conditions[term]
+  properties:
+    conditions[term]:
+      type: string
+output_schema:
+  type: object
+  properties:
+    count:
+      type: integer
+    results:
+      type: array
+      description: title, type, publication_date, html_url.
+semantics:
+  supported_intents:
+  - REGULATORY_FILING_MONITOR_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: 'Federal Register API: keep under 2 requests per second.'
+  property: rate
+  value_num: 2
+  window_seconds: 1
+- code: SCOPE
+  message: US federal documents only; count is capped at 10000 by the API.
+  property: scope
+cache_ttl_sec: 3600
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

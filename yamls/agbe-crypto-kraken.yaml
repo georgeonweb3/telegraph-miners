@@ -1,0 +1,64 @@
+version: '1'
+kind: miner
+slug: agbe-crypto-kraken
+protocol: generic
+name: Agbe Crypto Price (Kraken)
+description: Spot crypto price in US dollars from Kraken's public ticker API (no key), an independent second exchange
+  source. Call pair=XBTUSD for BTC, ETHUSD for ETH, SOLUSD for SOL, BNBUSD for BNB, XRPUSD for XRP. The tiny response
+  has one result entry whose c array first element is the last traded price in USD, e.g. result.XXBTZUSD.c[0]=44522.5.
+base_url: https://api.kraken.com
+docs:
+  website: https://www.kraken.com
+  documentation: https://docs.kraken.com/api/docs/rest-api/get-ticker-information
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /0/public/Ticker
+  external_path: /0/public/Ticker
+  method: GET
+  description: 'Current last-traded price of a crypto asset in US dollars on Kraken. Call with pair set exactly:
+    BTC -> XBTUSD (Kraken calls Bitcoin XBT, never BTCUSD), ETH -> ETHUSD, SOL -> SOLUSD, BNB -> BNBUSD, XRP ->
+    XRPUSD. Returns {error:[], result:{<pair-key>:{a,b,c,v,p,t,l,h,o}}} with exactly one pair-key (XXBTZUSD for
+    Bitcoin, XETHZUSD for Ether, SOLUSD, BNBUSD, XXRPZUSD). The answer price_usd is that single entry''s c[0], the
+    last trade price as a numeric string, coerced to a number. Ignore a (ask), b (bid), o (open) and every other
+    field.'
+  intents:
+  - CRYPTO_PRICE_USD
+  params:
+    query:
+      required:
+      - name: pair
+        type: string
+        intents:
+        - '*'
+        description: Kraken USD pair, exactly one of XBTUSD (Bitcoin), ETHUSD, SOLUSD, BNBUSD, XRPUSD. Bitcoin is
+          XBTUSD, not BTCUSD.
+input_schema:
+  type: object
+  required:
+  - pair
+  properties:
+    pair:
+      type: string
+output_schema:
+  type: object
+  properties:
+    result:
+      type: object
+      description: Single pair entry; its c[0] is the last trade price in USD.
+    error:
+      type: array
+semantics:
+  supported_intents:
+  - CRYPTO_PRICE_USD
+  signal_mapping:
+    label_field: result
+limitations:
+- code: RATE_LIMIT
+  message: 'Kraken public API: keep under 2 requests per second.'
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 60
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

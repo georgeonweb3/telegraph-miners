@@ -1,0 +1,82 @@
+version: '1'
+kind: miner
+slug: agbe-worldbank-macro
+protocol: generic
+name: Agbe Unemployment Rate (World Bank)
+description: Official unemployment rate (percent of total labour force, modelled ILO estimate, World Bank indicator
+  SL.UEM.TOTL.ZS) from the World Bank API (no key). Call /v2/country/{code}/indicator/SL.UEM.TOTL.ZS?format=json&per_page=10;
+  the second array element lists years newest first, each with date and value. The latest non-null value is the
+  current rate.
+base_url: https://api.worldbank.org
+docs:
+  website: https://data.worldbank.org
+  documentation: https://datahelpdesk.worldbank.org/knowledgebase/articles/889392
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /indicator
+  external_path: /v2/country/{country}/indicator/SL.UEM.TOTL.ZS
+  method: GET
+  description: 'Unemployment rate for one country. The country path segment is the ISO country code: United States
+    US, United Kingdom GB, Germany DE, France FR, Japan JP, Nigeria NG, India IN, Brazil BR, Canada CA, Australia
+    AU, South Africa ZA, Kenya KE (ISO3 codes like USA, GBR, NGA also work). Always send format=json and per_page=10.
+    Returns a two-element array: [pagination metadata, [ {indicator, country, date, value}, ... ]] with years newest
+    first. rate_pct is the value of the first entry whose value is not null (the most recent year with data), in
+    percent, e.g. US 2025 value 4.198 means 4.198 percent. If the question names a year, use that year''s entry
+    instead. Never report a null year as zero.'
+  intents:
+  - MACRO_ECONOMIC_INDICATOR_GENERAL
+  params:
+    path:
+      required:
+      - name: country
+        type: string
+        intents:
+        - '*'
+        description: 'ISO country code: US, GB, DE, FR, JP, NG, IN, BR, CA, AU, ZA, KE, or ISO3 USA/GBR/NGA.'
+    query:
+      required:
+      - name: format
+        type: string
+        intents:
+        - '*'
+        description: Always exactly json.
+      - name: per_page
+        type: integer
+        intents:
+        - '*'
+        description: Always 10.
+input_schema:
+  type: object
+  required:
+  - country
+  properties:
+    country:
+      type: string
+    format:
+      type: string
+    per_page:
+      type: integer
+output_schema:
+  type: object
+  properties:
+    value:
+      type: number
+      description: 'Array response: [meta, [{date, value}...]] newest first; first non-null value is rate_pct.'
+semantics:
+  supported_intents:
+  - MACRO_ECONOMIC_INDICATOR_GENERAL
+  signal_mapping:
+    label_field: value
+limitations:
+- code: RATE_LIMIT
+  message: 'World Bank API: keep under 2 requests per second.'
+  property: rate
+  value_num: 2
+  window_seconds: 1
+- code: SCOPE
+  message: Unemployment rate only (SL.UEM.TOTL.ZS, annual ILO modelled estimate); latest year may lag 1-2 years.
+  property: scope
+cache_ttl_sec: 86400
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

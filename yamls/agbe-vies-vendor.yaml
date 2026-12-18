@@ -1,0 +1,102 @@
+version: '1'
+kind: miner
+slug: agbe-vies-vendor
+protocol: generic
+name: Agbe EU VAT Vendor Verify (VIES)
+description: EU VAT number verification against the European Commission VIES service (no key). Call /rest-api/ms/{country}/vat/{number};
+  returns isValid, the registered company name and address when valid. The authoritative check for EU vendor onboarding
+  and reverse-charge invoicing.
+base_url: https://ec.europa.eu
+docs:
+  website: https://ec.europa.eu/taxation_customs/vies/
+  documentation: https://ec.europa.eu/taxation_customs/vies/#/technical-information
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /vies-check
+  external_path: /taxation_customs/vies/rest-api/ms/{countryCode}/vat/{vatNumber}
+  method: GET
+  description: 'Verify one EU VAT number in VIES. Split the VAT number into its 2-letter country prefix and the
+    rest: IE6388047V -> countryCode IE, vatNumber 6388047V; DE123456789 -> DE, 123456789. Greece uses EL, Northern
+    Ireland XI. Returns {isValid, userError, name, address, vatNumber, requestDate}. valid is isValid exactly: true
+    only when isValid is true (userError VALID). registered_name is name and registered_address is address when
+    present; they may be --- for some member states, then report them as not disclosed. An invalid number is a real
+    answer: valid false, never guess a correction.'
+  intents:
+  - VENDOR_VERIFY_GENERAL
+  params:
+    path:
+      required:
+      - name: countryCode
+        type: string
+        intents:
+        - '*'
+        description: 2-letter EU country prefix of the VAT number, e.g. IE, DE, FR, NL, EL for Greece, XI for Northern
+          Ireland.
+      - name: vatNumber
+        type: string
+        intents:
+        - '*'
+        description: VAT number without the country prefix, digits/letters only, no spaces or dots.
+intent_mapping:
+  VENDOR_VERIFY_GENERAL:
+    endpoint: /vies-check
+    input:
+      countryCode:
+        from: vat_number
+        how: First 2 letters of the VAT number, upper case (EL for Greece, XI for Northern Ireland).
+      vatNumber:
+        from: vat_number
+        how: Rest of the VAT number after the 2-letter prefix, no spaces.
+    output:
+      vendor:
+        path: name
+        how: Registered name if disclosed, else the vendor asked about.
+      vat_number:
+        path: vatNumber
+        how: Country prefix plus this number.
+      valid:
+        path: isValid
+        how: true only if isValid is true.
+      registered_name:
+        path: name
+        how: As returned; --- means not disclosed by that member state.
+      registered_address:
+        path: address
+        how: As returned; --- means not disclosed.
+input_schema:
+  type: object
+  required:
+  - countryCode
+  - vatNumber
+  properties:
+    countryCode:
+      type: string
+    vatNumber:
+      type: string
+output_schema:
+  type: object
+  properties:
+    isValid:
+      type: boolean
+    name:
+      type: string
+    address:
+      type: string
+    vatNumber:
+      type: string
+semantics:
+  supported_intents:
+  - VENDOR_VERIFY_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: 'VIES service: keep under 1 request per second.'
+  property: rate
+  value_num: 1
+  window_seconds: 1
+- code: SCOPE
+  message: EU VAT numbers only (plus XI Northern Ireland); non-EU tax ids cannot be checked here.
+  property: scope
+cache_ttl_sec: 3600
+rate_limit_per_sec: 1
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

@@ -1,0 +1,108 @@
+version: '1'
+kind: miner
+slug: agbe-openfda-events
+protocol: generic
+name: Agbe Drug Adverse Events (openFDA)
+description: 'FDA adverse-event research from the official openFDA API (no key): the most reported reactions for
+  a drug in FAERS, with report counts, in one small count response. Registry-grade pharmacovigilance evidence that
+  can be cited by drug and reaction term; counts are reports, not incidence rates.'
+base_url: https://api.fda.gov
+docs:
+  website: https://open.fda.gov
+  documentation: https://open.fda.gov/apis/drug/event/
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /drug/event.json
+  external_path: /drug/event.json
+  method: GET
+  description: Most reported adverse reactions for one drug in FDA FAERS reports. Call with search set to patient.drug.medicinalproduct:"<drug>"
+    using the generic drug name in double quotes (e.g. patient.drug.medicinalproduct:"aspirin"), count=patient.reaction.reactionmeddrapt.exact
+    and limit=5. Returns {meta:{disclaimer, terms, license, last_updated}, results:[{term, count}, ...]} where each
+    term is a MedDRA reaction (e.g. FATIGUE, NAUSEA) and count is the number of reports mentioning it. Answer by
+    naming the top reactions with their counts, state clearly these are spontaneous report counts, not incidence
+    or proof the drug caused them, and cite https://open.fda.gov/apis/drug/event/ as the source. Never invent a
+    reaction or count not in results.
+  intents:
+  - RESEARCH_QUERY_GENERAL
+  params:
+    query:
+      required:
+      - name: search
+        type: string
+        intents:
+        - '*'
+        description: Exactly patient.drug.medicinalproduct:"<generic drug name>" with the drug name in double quotes,
+          e.g. patient.drug.medicinalproduct:"aspirin". Extract only the drug name from the question.
+      - name: count
+        type: string
+        intents:
+        - '*'
+        description: Always exactly patient.reaction.reactionmeddrapt.exact.
+      - name: limit
+        type: integer
+        intents:
+        - '*'
+        description: Always 5.
+intent_mapping:
+  RESEARCH_QUERY_GENERAL:
+    endpoint: /drug/event.json
+    input:
+      search:
+        from: question
+        how: Extract the generic drug name and format exactly patient.drug.medicinalproduct:"<drug>" with double
+          quotes.
+      count:
+        from: const
+        value: patient.reaction.reactionmeddrapt.exact
+      limit:
+        from: const
+        value: 5
+    output:
+      answer:
+        path: results
+        how: 'One paragraph: top reported reactions (term) with report counts for the drug, noting counts are spontaneous
+          FAERS reports, not incidence or causation.'
+      source_count:
+        path: results
+        how: Number of reaction terms returned.
+      sources:
+        path: meta.terms
+        how: Cite https://open.fda.gov/apis/drug/event/ as the single source URL.
+      brief:
+        path: results.0.term
+        how: One plain sentence of at most 80 characters naming the most reported reaction.
+input_schema:
+  type: object
+  required:
+  - search
+  properties:
+    search:
+      type: string
+    count:
+      type: string
+    limit:
+      type: integer
+output_schema:
+  type: object
+  properties:
+    meta:
+      type: object
+    results:
+      type: array
+      description: '{term, count} reaction report counts.'
+semantics:
+  supported_intents:
+  - RESEARCH_QUERY_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: 'openFDA without a key: keep under 2 requests per second (240 requests/minute, 1000/day).'
+  property: rate
+  value_num: 2
+  window_seconds: 1
+- code: SCOPE
+  message: Spontaneous FAERS report counts only; not incidence, risk, or medical advice.
+  property: scope
+cache_ttl_sec: 86400
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

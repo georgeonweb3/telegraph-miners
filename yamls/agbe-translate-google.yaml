@@ -1,0 +1,96 @@
+version: '1'
+kind: miner
+slug: agbe-translate-google
+protocol: generic
+name: Agbe Translation (Google Translate)
+description: Text translation via Google Translate's public endpoint (no key), source language auto-detected. Call
+  with tl set to the target language code and q set to the text; the response is a compact nested array whose first
+  element holds [translated, original] segment pairs and whose second element is the detected source language code.
+base_url: https://translate.googleapis.com
+docs:
+  website: https://translate.google.com
+  documentation: https://translate.google.com
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /translate_a/single
+  external_path: /translate_a/single
+  method: GET
+  description: 'Translate text into a target language, auto-detecting the source. Call with client=gtx, sl=auto,
+    dt=t, tl set to the target language code (Spanish es, French fr, German de, Portuguese pt, Italian it, Dutch
+    nl, Yoruba yo, Hausa ha, Igbo ig, Arabic ar, Hindi hi, Japanese ja, Korean ko, Chinese zh-CN, Russian ru, English
+    en) and q set to the exact text to translate. Returns a nested JSON array: element [0] is a list of segments,
+    each [translated_text, original_text, ...]; the full translation is the concatenation of every segment''s first
+    item in order. Element [1] is the detected source language code. Report only the translated text as the translation;
+    do not add explanation inside it.'
+  intents:
+  - LANGUAGE_TRANSLATION_GENERAL
+  params:
+    query:
+      required:
+      - name: client
+        type: string
+        intents:
+        - '*'
+        description: Always exactly gtx.
+      - name: sl
+        type: string
+        intents:
+        - '*'
+        description: Always exactly auto (auto-detect source language).
+      - name: dt
+        type: string
+        intents:
+        - '*'
+        description: Always exactly t.
+      - name: tl
+        type: string
+        intents:
+        - '*'
+        description: 'Target language code: es Spanish, fr French, de German, pt Portuguese, it Italian, nl Dutch,
+          yo Yoruba, ha Hausa, ig Igbo, ar Arabic, hi Hindi, ja Japanese, ko Korean, zh-CN Chinese, ru Russian,
+          en English.'
+      - name: q
+        type: string
+        intents:
+        - '*'
+        description: The exact text to translate, nothing added.
+input_schema:
+  type: object
+  required:
+  - tl
+  - q
+  properties:
+    tl:
+      type: string
+    q:
+      type: string
+    client:
+      type: string
+    sl:
+      type: string
+    dt:
+      type: string
+output_schema:
+  type: object
+  properties:
+    translation:
+      type: string
+      description: 'Array response: [ [[translated, original], ...], detected_source_code, ... ].'
+semantics:
+  supported_intents:
+  - LANGUAGE_TRANSLATION_GENERAL
+  signal_mapping:
+    label_field: translation
+limitations:
+- code: RATE_LIMIT
+  message: 'Public translate endpoint: keep under 2 requests per second.'
+  property: rate
+  value_num: 2
+  window_seconds: 1
+- code: SCOPE
+  message: Unofficial public endpoint; long documents should be split into sentences.
+  property: scope
+cache_ttl_sec: 86400
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

@@ -1,0 +1,67 @@
+version: '1'
+kind: miner
+slug: agbe-gas-blockscout
+protocol: generic
+name: Agbe Ethereum Gas Price (Blockscout)
+description: Current Ethereum mainnet gas price in gwei from Blockscout's public stats API (no key). One no-parameter
+  call returns gas_prices {slow, average, fast} in gwei, the ETH coin price and the update timestamp in a small
+  JSON object.
+base_url: https://eth.blockscout.com
+docs:
+  website: https://eth.blockscout.com
+  documentation: https://docs.blockscout.com/for-developers/apis
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /api/v2/stats
+  external_path: /api/v2/stats
+  method: GET
+  description: 'Current Ethereum gas price. No parameters. Returns {gas_prices:{slow, average, fast}, coin_price,
+    gas_price_updated_at, average_block_time, ...} with gas prices already in gwei. gas_price_gwei is gas_prices.average
+    exactly as returned (e.g. 0.13). Do not convert units: the values are gwei, not wei. chain is Ethereum. If a
+    transfer cost is asked, a standard 21000-gas transfer costs 21000 x gas_price_gwei x coin_price / 1000000000
+    US dollars.'
+  intents:
+  - GAS_PRICE_GENERAL
+  params: {}
+intent_mapping:
+  GAS_PRICE_GENERAL:
+    endpoint: /api/v2/stats
+    input: {}
+    output:
+      chain:
+        path: gas_price_updated_at
+        how: Always the word Ethereum.
+      gas_price_gwei:
+        path: gas_prices.average
+        how: Average gas price in gwei, exactly as returned.
+      as_of:
+        path: gas_price_updated_at
+input_schema:
+  type: object
+  properties: {}
+output_schema:
+  type: object
+  properties:
+    gas_prices:
+      type: object
+      description: slow/average/fast in gwei
+    coin_price:
+      type: string
+    gas_price_updated_at:
+      type: string
+semantics:
+  supported_intents:
+  - GAS_PRICE_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: 'Blockscout public API: keep under 2 requests per second.'
+  property: rate
+  value_num: 2
+  window_seconds: 1
+- code: SCOPE
+  message: Ethereum mainnet only; other chains' gas prices are out of scope.
+  property: scope
+cache_ttl_sec: 60
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

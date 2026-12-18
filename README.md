@@ -20,5 +20,18 @@ for Telegraph Part 2 (Dec 2026). Testnet only.
 | agbe-token-goplus | TOKEN_HOLDER_COUNT_GENERAL | GoPlus token security |
 | agbe-sec-edgar | REGULATORY_FILING_MONITOR_GENERAL | SEC EDGAR full-text |
 
+| agbe-crypto-kraken | CRYPTO_PRICE_USD | Kraken ticker (2nd exchange source) |
+| agbe-defi-llama-tvl | TVL_LOOKUP_GENERAL | DeFiLlama /tvl/{slug} |
+| agbe-btc-blockstream | WALLET_BALANCE_CHECK_GENERAL, ONCHAIN_TX_LOOKUP_GENERAL | Blockstream Esplora |
+| agbe-ip-geo | IP_GEOLOCATION_GENERAL | ipwho.is |
+| agbe-route-osrm | ROUTE_ETA_GENERAL | OSRM driving routes |
+| agbe-gleif-registry | CORPORATE_REGISTRY_LOOKUP_GENERAL | GLEIF LEI registry |
+| agbe-worldbank-macro | MACRO_ECONOMIC_INDICATOR_GENERAL | World Bank unemployment SL.UEM.TOTL.ZS |
+| agbe-federal-register | REGULATORY_FILING_MONITOR_GENERAL | US Federal Register |
+| agbe-vies-vendor | VENDOR_VERIFY_GENERAL | EU VIES VAT check |
+| agbe-gas-blockscout | GAS_PRICE_GENERAL | Blockscout Ethereum stats |
+| agbe-translate-google | LANGUAGE_TRANSLATION_GENERAL | Google Translate public endpoint |
+| agbe-openfda-events | RESEARCH_QUERY_GENERAL | openFDA FAERS reaction counts |
+
 YAML files live in `yamls/`. Registration pins each file by raw URL at a
 commit SHA plus the SHA-256 of its raw bytes.

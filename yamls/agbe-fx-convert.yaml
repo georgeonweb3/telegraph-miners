@@ -3,77 +3,68 @@ kind: miner
 slug: agbe-fx-convert
 protocol: generic
 name: Agbe Currency Convert (Frankfurter)
-description: Currency conversion at ECB reference mid-market rates via the free Frankfurter API (no key). Send amount
-  (the amount to convert, 100 in the standard question), base (currency converting FROM) and symbols (single currency
-  converting TO); rates.<symbols> in the response is already the converted amount.
+description: 'Currency conversion at ECB reference mid-market rates via the free Frankfurter API (no key). The endpoint
+  returns the per-unit rate: rates.<to> is how many units of the target currency one unit of the source currency
+  buys. The converted amount is the amount in the question multiplied by rates.<to>; for the standard question (100
+  US dollars) that is exactly 100 x rates.<to>, a two-place decimal shift. Example: rates.EUR=0.93362 means 100
+  USD converts to 93.362 EUR; rates.JPY=161.19 means 100 USD converts to 16119 JPY.'
 base_url: https://api.frankfurter.dev
 docs:
   website: https://frankfurter.dev
   documentation: https://frankfurter.dev/docs/
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /v1/latest
+- path: /query
   external_path: /v1/latest
   method: GET
-  description: 'Convert an amount between fiat currencies. Call with amount set to the exact amount to convert from
-    the question (100 for ''how much is 100 US dollars in EUR''), base set to the 3-letter currency converting FROM
-    (USD in that example), and symbols set to the single 3-letter currency converting TO (EUR, GBP or JPY in that
-    example). Examples: 100 USD to EUR = amount=100, base=USD, symbols=EUR, answer rates.EUR about 93.36. 250 EUR
-    to USD = amount=250, base=EUR, symbols=USD, answer rates.USD. Returns {amount, base, date, rates} where rates.<symbols>
-    is already the converted amount, not a per-unit rate. Report that number as the converted amount; do not multiply
-    or divide it again.'
+  description: 'Latest ECB-referenced per-unit FX rate. Call with base set to the 3-letter currency converting FROM
+    (USD for the standard question) and symbols set to the single 3-letter currency converting TO (EUR, GBP or JPY).
+    Do NOT send any amount parameter. Returns {amount:1.0, base, date, rates} where rates.<to> is the per-unit rate,
+    e.g. rates.EUR=0.93362, rates.GBP=0.78282, rates.JPY=161.19. The converted_amount answer is the amount asked
+    about multiplied by rates.<to>: the standard question asks about 100 US dollars, so converted_amount = 100 x
+    rates.<to> (93.362 EUR, 78.282 GBP, 16119 JPY in the examples). Never report the per-unit rate itself as the
+    converted amount, and never divide.'
   intents:
   - CURRENCY_EXCHANGE_CONVERT
   params:
     query:
       required:
-      - name: amount
-        type: number
-        intents:
-        - '*'
-        description: Exact amount to convert as a plain number, e.g. 100. Read it from the question.
       - name: base
         type: string
         intents:
         - '*'
-        description: Currency converting FROM, 3 uppercase ISO letters, e.g. USD or EUR. Read it from the question.
+        description: Currency converting FROM, exactly 3 uppercase ISO 4217 letters, e.g. USD.
       - name: symbols
         type: string
         intents:
         - '*'
-        description: Currency converting TO, one 3 uppercase ISO code, e.g. EUR, GBP, JPY or USD. Read it from the
-          question.
+        description: Currency converting TO, exactly one 3 uppercase ISO 4217 code, no commas, e.g. EUR, GBP or
+          JPY.
 input_schema:
   type: object
   required:
-  - amount
   - base
   - symbols
   properties:
-    amount:
-      type: number
-      description: Amount to convert
-      default: 100
     base:
       type: string
-      description: From currency
       default: USD
     symbols:
       type: string
-      description: To currency
       default: EUR
 output_schema:
   type: object
   properties:
     amount:
       type: number
+      description: Always 1.0 (per-unit rate).
     base:
       type: string
     date:
       type: string
     rates:
       type: object
-      description: Map of target code to converted amount.
+      description: Map of target code to per-unit rate; converted amount = question amount x rate.
 semantics:
   supported_intents:
   - CURRENCY_EXCHANGE_CONVERT

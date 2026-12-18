@@ -1,0 +1,77 @@
+version: '1'
+kind: miner
+slug: agbe-defi-llama-tvl
+protocol: generic
+name: Agbe DeFi TVL (DeFiLlama)
+description: 'Total value locked in US dollars for a DeFi protocol from DeFiLlama''s public API (no key). Call /tvl/{slug}
+  with the protocol slug (aave, uniswap, lido, makerdao, curve-dex); the response body is a single plain number,
+  the current TVL in USD, e.g. 13286272116.9 for Aave. No parsing ambiguity: the whole body is the answer.'
+base_url: https://api.llama.fi
+docs:
+  website: https://defillama.com
+  documentation: https://defillama.com/docs/api
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /tvl
+  external_path: /tvl/{slug}
+  method: GET
+  description: 'Current total value locked (TVL) of one DeFi protocol, in US dollars. The slug path segment is the
+    DeFiLlama protocol slug, lower case with hyphens: Aave -> aave, Uniswap -> uniswap, Lido -> lido, MakerDAO/Sky
+    -> makerdao, Curve -> curve-dex, Compound -> compound, EigenLayer -> eigenlayer, Pendle -> pendle. Returns a
+    single plain number as the whole response body, e.g. 13286272116.897299, which is tvl_usd exactly as returned.
+    Report that number; do not round it to billions and do not divide by 1e9.'
+  intents:
+  - TVL_LOOKUP_GENERAL
+  params:
+    path:
+      required:
+      - name: slug
+        type: string
+        intents:
+        - '*'
+        description: DeFiLlama protocol slug, lower case hyphenated, e.g. aave, uniswap, lido, makerdao, curve-dex,
+          compound, eigenlayer.
+intent_mapping:
+  TVL_LOOKUP_GENERAL:
+    endpoint: /tvl
+    input:
+      slug:
+        from: protocol
+        how: 'DeFiLlama protocol slug, lower case hyphenated: Aave=aave, Uniswap=uniswap, Lido=lido, MakerDAO=makerdao,
+          Curve=curve-dex, Compound=compound, EigenLayer=eigenlayer.'
+    output:
+      protocol_or_chain:
+        path: $
+        how: Name the protocol that was asked about.
+      tvl_usd:
+        path: $
+        how: 'The whole response body is one plain number: current TVL in US dollars. Report it exactly, unrounded.'
+input_schema:
+  type: object
+  required:
+  - slug
+  properties:
+    slug:
+      type: string
+output_schema:
+  type: object
+  properties:
+    tvl_usd:
+      type: number
+      description: 'Response body is a bare number: TVL in USD.'
+semantics:
+  supported_intents:
+  - TVL_LOOKUP_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: 'DeFiLlama public API: keep under 2 requests per second.'
+  property: rate
+  value_num: 2
+  window_seconds: 1
+- code: SCOPE
+  message: Protocol-level TVL only; per-chain breakdown is not returned by this endpoint.
+  property: scope
+cache_ttl_sec: 300
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

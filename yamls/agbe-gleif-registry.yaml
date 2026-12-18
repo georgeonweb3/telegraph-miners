@@ -1,0 +1,94 @@
+version: '1'
+kind: miner
+slug: agbe-gleif-registry
+protocol: generic
+name: Agbe Corporate Registry (GLEIF LEI)
+description: Corporate registry lookup in the official GLEIF Legal Entity Identifier database (no key). Search by
+  exact legal name; returns the entity's LEI, legal name, jurisdiction, legal address, entity status (ACTIVE/INACTIVE)
+  and creation date from the global LEI system used by regulators and banks.
+base_url: https://api.gleif.org
+docs:
+  website: https://www.gleif.org
+  documentation: https://www.gleif.org/en/lei-data/gleif-api
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /api/v1/lei-records
+  external_path: /api/v1/lei-records
+  method: GET
+  description: Look up a company in the GLEIF LEI registry by legal name. Call with filter[entity.legalName] set
+    to the company legal name (e.g. Apple Inc.) and page[size]=1. Returns data[0].attributes with lei (the 20-character
+    Legal Entity Identifier), entity.legalName.name, entity.jurisdiction (e.g. US-CA), entity.legalAddress (addressLines,
+    city, region, country, postalCode), entity.status (ACTIVE or INACTIVE), entity.creationDate, and registration.status
+    (ISSUED when the LEI registration is current). active is true only when entity.status is ACTIVE. If data is
+    empty, the company has no LEI record under that name; say so, never invent an LEI.
+  intents:
+  - CORPORATE_REGISTRY_LOOKUP_GENERAL
+  params:
+    query:
+      required:
+      - name: filter[entity.legalName]
+        type: string
+        intents:
+        - '*'
+        description: Company legal name to search, e.g. Apple Inc. or Siemens AG. Name only, no jurisdiction words.
+      - name: page[size]
+        type: integer
+        intents:
+        - '*'
+        description: Always 1.
+intent_mapping:
+  CORPORATE_REGISTRY_LOOKUP_GENERAL:
+    endpoint: /api/v1/lei-records
+    input:
+      filter[entity.legalName]:
+        from: company
+        how: Company legal name only, e.g. Apple Inc.
+      page[size]:
+        from: const
+        value: 1
+    output:
+      legal_name:
+        path: data.0.attributes.entity.legalName.name
+      registration_id:
+        path: data.0.attributes.lei
+        how: 20-character LEI.
+      active:
+        path: data.0.attributes.entity.status
+        how: true only if status is ACTIVE; INACTIVE means false.
+      jurisdiction:
+        path: data.0.attributes.entity.jurisdiction
+      registered_address:
+        path: data.0.attributes.entity.legalAddress
+        how: Join addressLines, city, region, postalCode, country into one address string.
+      incorporated:
+        path: data.0.attributes.entity.creationDate
+        how: Date part only, YYYY-MM-DD.
+input_schema:
+  type: object
+  required:
+  - filter[entity.legalName]
+  properties:
+    filter[entity.legalName]:
+      type: string
+output_schema:
+  type: object
+  properties:
+    data:
+      type: array
+      description: 'data[0].attributes: lei, entity legalName/status/jurisdiction/legalAddress.'
+semantics:
+  supported_intents:
+  - CORPORATE_REGISTRY_LOOKUP_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: 'GLEIF API: keep under 2 requests per second.'
+  property: rate
+  value_num: 2
+  window_seconds: 1
+- code: SCOPE
+  message: Only entities with an LEI record are found; absence means no LEI, not that the company does not exist.
+  property: scope
+cache_ttl_sec: 86400
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
