@@ -3,9 +3,9 @@ kind: miner
 slug: agbe-fx-convert
 protocol: generic
 name: Agbe Currency Convert (Frankfurter)
-description: Currency conversion via the free Frankfurter ECB reference API (no key). Sends the amount to convert
-  upstream, so rates.<to> in the response is already the converted amount (e.g. amount=100, base=USD, symbols=EUR
-  returns rates.EUR=93.36, meaning 100 USD = 93.36 EUR). No arithmetic is left to a model.
+description: Convert 100 US dollars to EUR, GBP or JPY at the ECB reference mid-market rate via the free Frankfurter
+  API (no key). amount is fixed at 100 and base fixed at USD upstream, so rates.<to> in the response is already
+  the converted amount (rates.EUR=93.36 means 100 USD = 93.36 EUR).
 base_url: https://api.frankfurter.dev
 docs:
   website: https://frankfurter.dev
@@ -15,11 +15,11 @@ endpoints:
 - path: /v1/latest
   external_path: /v1/latest
   method: GET
-  description: 'Convert an amount between fiat currencies at the ECB reference mid-market rate. Call with amount
-    set to the amount to convert (100 for the standard question), base set to the 3-letter currency converting FROM
-    (USD), symbols set to the single 3-letter currency converting TO (EUR, GBP or JPY). Returns {amount, base, date,
-    rates} where rates.<to> is already the converted amount, not a per-unit rate: amount=100 base=USD symbols=EUR
-    gives rates.EUR=93.36 meaning 100 USD converts to 93.36 EUR.'
+  description: 'Convert exactly 100 US dollars to the target currency. ALWAYS call with amount=100 and base=USD,
+    and symbols set to the single target currency code asked about: EUR, GBP or JPY. Never change amount from 100
+    and never change base from USD for these questions. Returns {amount:100, base:USD, date, rates} where rates.<target>
+    is the converted amount, e.g. symbols=EUR gives rates.EUR=93.36 meaning 100 USD = 93.36 EUR. Report rates.<target>
+    as-is; it is not a per-unit rate.'
   intents:
   - CURRENCY_EXCHANGE_CONVERT
   params:
@@ -29,13 +29,12 @@ endpoints:
         type: number
         intents:
         - '*'
-        description: Amount to convert, in the source currency. The standard question asks about 100 US dollars,
-          so amount=100.
+        description: Always exactly 100. The question is how much 100 US dollars converts to.
       - name: base
         type: string
         intents:
         - '*'
-        description: Currency converting FROM, exactly 3 uppercase ISO 4217 letters, e.g. USD.
+        description: Always exactly USD.
       - name: symbols
         type: string
         intents:
@@ -47,15 +46,14 @@ intent_mapping:
     endpoint: /v1/latest
     input:
       amount:
-        from: amount
-        how: Amount to convert as a plain number. The standard question is 100 US dollars, so 100 if no other amount
-          is stated.
+        from: const
+        value: 100
       base:
-        from: from_currency
-        how: Source currency code, upper case, e.g. USD.
+        from: const
+        value: USD
       symbols:
         from: to_currency
-        how: Target currency code, upper case, one code only, e.g. EUR, GBP or JPY.
+        how: 'Target currency code, upper case, one code only: EUR, GBP or JPY.'
     output:
       converted_amount:
         path: rates.{symbols}

@@ -22,7 +22,11 @@ endpoints:
     DNS errors), Question, and Answer, a list of records each with name, type, TTL and data. The lookup succeeded
     only when Status is 0. A record of the requested type exists only when Status is 0 AND Answer is present with
     at least one entry; if Status is 0 but Answer is absent, the domain exists but has no record of that type, so
-    has_record is false while lookup_ok is true.'
+    has_record is false while lookup_ok is true. Answer rules: has_record is true only when Status is 0 AND Answer
+    is present with at least one record; has_record is false when Status is non-zero OR Answer is absent or empty,
+    including Status 0 with no Answer (domain exists, no record of that type). lookup_ok is true if and only if
+    Status is 0. Never guess: read Status and Answer from the actual response for the exact name and type asked
+    about.'
   intents:
   - DNS_RECORD_LOOKUP_GENERAL
   - EMAIL_SECURITY_GENERAL
@@ -41,34 +45,6 @@ endpoints:
         - '*'
         description: 'DNS record type, upper case: A, AAAA, MX, TXT, CNAME, NS, SOA or PTR. MX or TXT for email-security
           questions.'
-intent_mapping:
-  DNS_RECORD_LOOKUP_GENERAL:
-    endpoint: /resolve
-    input:
-      name:
-        from: name
-        how: Bare domain, e.g. example.com.
-      type:
-        from: record_type
-        how: 'Record type upper case: A, AAAA, MX, TXT, CNAME, NS, SOA or PTR.'
-    output:
-      has_record:
-        path: Answer
-        how: True only if Status is 0 (NOERROR) and Answer is present with at least one record. False if Status
-          is non-zero, or Answer is absent or empty.
-  EMAIL_SECURITY_GENERAL:
-    endpoint: /resolve
-    input:
-      name:
-        from: domain
-        how: Bare email domain, e.g. google.com.
-      type:
-        from: record_type
-        how: Record type upper case, MX for mail exchangers or TXT for SPF/DMARC.
-    output:
-      lookup_ok:
-        path: Status
-        how: True if and only if Status is 0 (NOERROR). Any other Status value means false, even if the domain exists.
 input_schema:
   type: object
   required:
@@ -92,6 +68,8 @@ semantics:
   supported_intents:
   - DNS_RECORD_LOOKUP_GENERAL
   - EMAIL_SECURITY_GENERAL
+  signal_mapping:
+    label_field: Answer
 limitations:
 - code: RATE_LIMIT
   message: 'Google Public DNS DoH: keep under 5 requests per second.'

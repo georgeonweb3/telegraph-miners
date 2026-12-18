@@ -3,58 +3,59 @@ kind: miner
 slug: agbe-crypto-coinbase
 protocol: generic
 name: Agbe Crypto Price (Coinbase)
-description: Spot crypto price in US dollars from Coinbase's public exchange-rates API (no key). Call with currency
-  set to the asset symbol (BTC, ETH, SOL, BNB, XRP); data.rates.USD is the price of one unit of that asset in US
-  dollars, returned as a numeric string.
+description: Spot crypto price in US dollars from Coinbase's public prices API (no key). Call /v2/prices/{pair}/spot
+  with pair like BTC-USD; data.amount is the price of one unit in US dollars as a numeric string in a tiny response,
+  e.g. {data:{amount:44550.12, base:BTC, currency:USD}}.
 base_url: https://api.coinbase.com
 docs:
   website: https://www.coinbase.com
   documentation: https://docs.cdp.coinbase.com/exchange/docs/
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /v2/exchange-rates
-  external_path: /v2/exchange-rates
+- path: /v2/prices/spot
+  external_path: /v2/prices/{pair}/spot
   method: GET
-  description: 'Current price of a crypto asset in US dollars. Call with currency set to the asset symbol asked
-    about, upper case: BTC, ETH, SOL, BNB or XRP. Returns data.currency echoing the symbol and data.rates, a map
-    from currency code to how much of that currency one unit of the asset buys. The answer is data.rates.USD, a
-    numeric string such as 44719.09 for BTC, meaning 1 BTC = 44719.09 USD. Read only data.rates.USD; every other
-    entry in the large rates map is a different quote currency and must be ignored.'
+  description: 'Current spot price of a crypto asset in US dollars. The pair path segment is the asset symbol plus
+    -USD: BTC-USD, ETH-USD, SOL-USD, BNB-USD or XRP-USD. Returns a tiny JSON object {data:{amount, base, currency}}
+    where data.amount is the price of one unit of the asset in US dollars as a numeric string, e.g. BTC-USD returns
+    amount 44550.12 meaning 1 BTC = 44550.12 USD. The answer is data.amount coerced to a number.'
   intents:
   - CRYPTO_PRICE_USD
   params:
-    query:
+    path:
       required:
-      - name: currency
+      - name: pair
         type: string
         intents:
         - '*'
-        description: Crypto asset symbol, upper case, e.g. BTC, ETH, SOL, BNB, XRP. This is the asset being priced,
-          not USD.
+        description: 'Trading pair: asset symbol upper case plus -USD, exactly one of BTC-USD, ETH-USD, SOL-USD,
+          BNB-USD, XRP-USD.'
 intent_mapping:
   CRYPTO_PRICE_USD:
-    endpoint: /v2/exchange-rates
+    endpoint: /v2/prices/spot
     input:
-      currency:
+      pair:
         from: symbol
-        how: Asset symbol upper case, e.g. BTC, ETH, SOL, BNB, XRP.
+        how: 'Asset symbol upper case plus -USD: BTC becomes BTC-USD, ETH becomes ETH-USD, SOL becomes SOL-USD,
+          BNB becomes BNB-USD, XRP becomes XRP-USD.'
     output:
       price_usd:
-        path: data.rates.USD
+        path: data.amount
         how: Numeric string; coerce to a number. US dollars per one unit of the asset.
 input_schema:
   type: object
   required:
-  - currency
+  - pair
   properties:
-    currency:
+    pair:
       type: string
+      description: e.g. BTC-USD
 output_schema:
   type: object
   properties:
     data:
       type: object
-      description: data.rates.USD is the USD price as a numeric string.
+      description: data.amount is the USD spot price as a numeric string.
 semantics:
   supported_intents:
   - CRYPTO_PRICE_USD
