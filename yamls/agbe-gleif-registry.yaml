@@ -85,9 +85,6 @@ limitations:
   property: rate
   value_num: 2
   window_seconds: 1
-- code: SCOPE
-  message: Only entities with an LEI record are found; absence means no LEI, not that the company does not exist.
-  property: scope
 cache_ttl_sec: 86400
 rate_limit_per_sec: 2
 circuit_threshold: 5

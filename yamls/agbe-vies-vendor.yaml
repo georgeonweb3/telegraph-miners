@@ -93,9 +93,6 @@ limitations:
   property: rate
   value_num: 1
   window_seconds: 1
-- code: SCOPE
-  message: EU VAT numbers only (plus XI Northern Ireland); non-EU tax ids cannot be checked here.
-  property: scope
 cache_ttl_sec: 3600
 rate_limit_per_sec: 1
 circuit_threshold: 5

@@ -86,9 +86,6 @@ limitations:
   property: rate
   value_num: 1
   window_seconds: 1
-- code: SCOPE
-  message: Free-flow driving time from OpenStreetMap roads; no live traffic, transit or walking routes.
-  property: scope
 cache_ttl_sec: 600
 rate_limit_per_sec: 1
 circuit_threshold: 5

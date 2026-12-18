@@ -87,9 +87,6 @@ limitations:
   property: rate
   value_num: 2
   window_seconds: 1
-- code: SCOPE
-  message: Unofficial public endpoint; long documents should be split into sentences.
-  property: scope
 cache_ttl_sec: 86400
 rate_limit_per_sec: 2
 circuit_threshold: 5

@@ -123,9 +123,6 @@ limitations:
   property: rate
   value_num: 2
   window_seconds: 1
-- code: SCOPE
-  message: Bitcoin mainnet only; Ethereum/EVM addresses and hashes are out of scope.
-  property: scope
 cache_ttl_sec: 60
 rate_limit_per_sec: 2
 circuit_threshold: 5

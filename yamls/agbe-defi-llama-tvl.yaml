@@ -68,9 +68,6 @@ limitations:
   property: rate
   value_num: 2
   window_seconds: 1
-- code: SCOPE
-  message: Protocol-level TVL only; per-chain breakdown is not returned by this endpoint.
-  property: scope
 cache_ttl_sec: 300
 rate_limit_per_sec: 2
 circuit_threshold: 5

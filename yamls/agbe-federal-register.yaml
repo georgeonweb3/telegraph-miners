@@ -101,9 +101,6 @@ limitations:
   property: rate
   value_num: 2
   window_seconds: 1
-- code: SCOPE
-  message: US federal documents only; count is capped at 10000 by the API.
-  property: scope
 cache_ttl_sec: 3600
 rate_limit_per_sec: 2
 circuit_threshold: 5
