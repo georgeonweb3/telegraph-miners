@@ -1,0 +1,104 @@
+version: '1'
+kind: miner
+slug: agbe-dns-google
+protocol: generic
+name: Agbe DNS Lookup (Google Public DNS)
+description: DNS record lookup and email-security record checks via Google Public DNS DNS-over-HTTPS JSON (no key).
+  Call /resolve with name and type (A, AAAA, MX, TXT, CNAME, NS). Status 0 is NOERROR; Answer[] holds the records
+  with data and TTL. A record exists only when Status is 0 and Answer is present and non-empty.
+base_url: https://dns.google
+docs:
+  website: https://dns.google
+  documentation: https://developers.google.com/speed/public-dns/docs/doh/json
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /resolve
+  external_path: /resolve
+  method: GET
+  description: 'Resolve one DNS record type for one domain using Google Public DNS. Call with name set to the bare
+    domain (e.g. example.com, google.com, no scheme, no path, no trailing dot needed) and type set to the record
+    type in upper case: A, AAAA, MX, TXT, CNAME, NS, SOA or PTR. For email security use type=MX for mail exchangers
+    or type=TXT for SPF/DMARC text records. Returns Status (0 means NOERROR, 3 means NXDOMAIN, other values are
+    DNS errors), Question, and Answer, a list of records each with name, type, TTL and data. The lookup succeeded
+    only when Status is 0. A record of the requested type exists only when Status is 0 AND Answer is present with
+    at least one entry; if Status is 0 but Answer is absent, the domain exists but has no record of that type, so
+    has_record is false while lookup_ok is true.'
+  intents:
+  - DNS_RECORD_LOOKUP_GENERAL
+  - EMAIL_SECURITY_GENERAL
+  params:
+    query:
+      required:
+      - name: name
+        type: string
+        intents:
+        - '*'
+        description: Bare domain name to resolve, e.g. example.com or google.com. No https:// scheme, no path, no
+          port.
+      - name: type
+        type: string
+        intents:
+        - '*'
+        description: 'DNS record type, upper case: A, AAAA, MX, TXT, CNAME, NS, SOA or PTR. MX or TXT for email-security
+          questions.'
+intent_mapping:
+  DNS_RECORD_LOOKUP_GENERAL:
+    endpoint: /resolve
+    input:
+      name:
+        from: name
+        how: Bare domain, e.g. example.com.
+      type:
+        from: record_type
+        how: 'Record type upper case: A, AAAA, MX, TXT, CNAME, NS, SOA or PTR.'
+    output:
+      has_record:
+        path: Answer
+        how: True only if Status is 0 (NOERROR) and Answer is present with at least one record. False if Status
+          is non-zero, or Answer is absent or empty.
+  EMAIL_SECURITY_GENERAL:
+    endpoint: /resolve
+    input:
+      name:
+        from: domain
+        how: Bare email domain, e.g. google.com.
+      type:
+        from: record_type
+        how: Record type upper case, MX for mail exchangers or TXT for SPF/DMARC.
+    output:
+      lookup_ok:
+        path: Status
+        how: True if and only if Status is 0 (NOERROR). Any other Status value means false, even if the domain exists.
+input_schema:
+  type: object
+  required:
+  - name
+  - type
+  properties:
+    name:
+      type: string
+    type:
+      type: string
+output_schema:
+  type: object
+  properties:
+    Status:
+      type: integer
+      description: 0 = NOERROR
+    Answer:
+      type: array
+      description: Records with data and TTL; absent when none of that type.
+semantics:
+  supported_intents:
+  - DNS_RECORD_LOOKUP_GENERAL
+  - EMAIL_SECURITY_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: 'Google Public DNS DoH: keep under 5 requests per second.'
+  property: rate
+  value_num: 5
+  window_seconds: 1
+cache_ttl_sec: 300
+rate_limit_per_sec: 5
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

@@ -1,0 +1,93 @@
+version: '1'
+kind: miner
+slug: agbe-sec-edgar
+protocol: generic
+name: Agbe SEC Filing Search (EDGAR)
+description: Full-text search of SEC EDGAR company filings (official SEC service, no key). Call with q set to the
+  company, product or concern keywords; returns hits.total.value, the number of matching filings (capped at 10000),
+  and hits.hits[] with display_names, form, file_date and accession number for the newest matches.
+base_url: https://efts.sec.gov
+docs:
+  website: https://www.sec.gov/edgar/search/
+  documentation: https://www.sec.gov/edgar/search/
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /LATEST/search-index
+  external_path: /LATEST/search-index
+  method: GET
+  description: Search SEC EDGAR filings full-text for a company, product or concern. Call with q set to short search
+    keywords extracted from the entity asked about, e.g. a company name or a phrase like climate risk; wrap an exact
+    phrase in double quotes. Returns hits.total.value, the number of matching filings (10000 means 10000 or more,
+    relation gte), and hits.hits, the newest matching filings. Each hit has _source.display_names (filer names with
+    tickers and CIKs), _source.form (e.g. 10-K, 8-K), _source.file_date, and _source.adsh, the accession number.
+    Answer with the match count and the newest filings by filer, form and date. The filing document URL is https://www.sec.gov/Archives/edgar/data/<cik
+    without leading zeros>/<adsh with dashes removed>/ followed by the filename part of the hit _id after the colon.
+  intents:
+  - REGULATORY_FILING_MONITOR_GENERAL
+  params:
+    query:
+      required:
+      - name: q
+        type: string
+        intents:
+        - '*'
+        description: 'Search keywords for EDGAR full-text search: the company, product or concern named, as a short
+          phrase. Double quotes around an exact phrase. Do not include the period or words like filings in the last
+          12 months.'
+      optional:
+      - name: forms
+        type: string
+        intents:
+        - '*'
+        description: Optional comma-separated SEC form types to restrict to, e.g. 10-K,8-K. Omit unless the question
+          names a form.
+intent_mapping:
+  REGULATORY_FILING_MONITOR_GENERAL:
+    endpoint: /LATEST/search-index
+    input:
+      q:
+        from: entity
+        how: Short EDGAR search keywords naming the company, product or concern. Exact phrase in double quotes.
+          Leave the period out of q.
+    output:
+      entity:
+        path: hits.hits.0._source.display_names
+        how: Name the company or concern searched, confirmed by the top filer display names.
+      filing_count:
+        path: hits.total.value
+        how: Number of matching filings; 10000 with relation gte means at least 10000.
+      filings:
+        path: hits.hits[]
+        how: 'Titles of the newest matching filings: for each hit, filer display_names plus form plus file_date,
+          newest first.'
+      urls:
+        path: hits.hits[]
+        how: 'One URL per hit in the same order: https://www.sec.gov/Archives/edgar/data/ then the first CIK without
+          leading zeros, then adsh with dashes removed, then the filename after the colon in _id.'
+input_schema:
+  type: object
+  required:
+  - q
+  properties:
+    q:
+      type: string
+output_schema:
+  type: object
+  properties:
+    hits:
+      type: object
+      description: hits.total.value count; hits.hits[] filings with display_names, form, file_date, adsh.
+semantics:
+  supported_intents:
+  - REGULATORY_FILING_MONITOR_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: 'SEC EDGAR fair access: keep under 2 requests per second (SEC allows 10 per second with a declared user
+    agent).'
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 3600
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

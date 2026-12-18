@@ -1,0 +1,70 @@
+version: '1'
+kind: miner
+slug: agbe-crypto-coinbase
+protocol: generic
+name: Agbe Crypto Price (Coinbase)
+description: Spot crypto price in US dollars from Coinbase's public exchange-rates API (no key). Call with currency
+  set to the asset symbol (BTC, ETH, SOL, BNB, XRP); data.rates.USD is the price of one unit of that asset in US
+  dollars, returned as a numeric string.
+base_url: https://api.coinbase.com
+docs:
+  website: https://www.coinbase.com
+  documentation: https://docs.cdp.coinbase.com/exchange/docs/
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /v2/exchange-rates
+  external_path: /v2/exchange-rates
+  method: GET
+  description: 'Current price of a crypto asset in US dollars. Call with currency set to the asset symbol asked
+    about, upper case: BTC, ETH, SOL, BNB or XRP. Returns data.currency echoing the symbol and data.rates, a map
+    from currency code to how much of that currency one unit of the asset buys. The answer is data.rates.USD, a
+    numeric string such as 44719.09 for BTC, meaning 1 BTC = 44719.09 USD. Read only data.rates.USD; every other
+    entry in the large rates map is a different quote currency and must be ignored.'
+  intents:
+  - CRYPTO_PRICE_USD
+  params:
+    query:
+      required:
+      - name: currency
+        type: string
+        intents:
+        - '*'
+        description: Crypto asset symbol, upper case, e.g. BTC, ETH, SOL, BNB, XRP. This is the asset being priced,
+          not USD.
+intent_mapping:
+  CRYPTO_PRICE_USD:
+    endpoint: /v2/exchange-rates
+    input:
+      currency:
+        from: symbol
+        how: Asset symbol upper case, e.g. BTC, ETH, SOL, BNB, XRP.
+    output:
+      price_usd:
+        path: data.rates.USD
+        how: Numeric string; coerce to a number. US dollars per one unit of the asset.
+input_schema:
+  type: object
+  required:
+  - currency
+  properties:
+    currency:
+      type: string
+output_schema:
+  type: object
+  properties:
+    data:
+      type: object
+      description: data.rates.USD is the USD price as a numeric string.
+semantics:
+  supported_intents:
+  - CRYPTO_PRICE_USD
+limitations:
+- code: RATE_LIMIT
+  message: 'Coinbase public API: keep under 3 requests per second.'
+  property: rate
+  value_num: 3
+  window_seconds: 1
+cache_ttl_sec: 60
+rate_limit_per_sec: 3
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

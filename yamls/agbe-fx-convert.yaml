@@ -1,0 +1,101 @@
+version: '1'
+kind: miner
+slug: agbe-fx-convert
+protocol: generic
+name: Agbe Currency Convert (Frankfurter)
+description: Currency conversion via the free Frankfurter ECB reference API (no key). Sends the amount to convert
+  upstream, so rates.<to> in the response is already the converted amount (e.g. amount=100, base=USD, symbols=EUR
+  returns rates.EUR=93.36, meaning 100 USD = 93.36 EUR). No arithmetic is left to a model.
+base_url: https://api.frankfurter.dev
+docs:
+  website: https://frankfurter.dev
+  documentation: https://frankfurter.dev/docs/
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /v1/latest
+  external_path: /v1/latest
+  method: GET
+  description: 'Convert an amount between fiat currencies at the ECB reference mid-market rate. Call with amount
+    set to the amount to convert (100 for the standard question), base set to the 3-letter currency converting FROM
+    (USD), symbols set to the single 3-letter currency converting TO (EUR, GBP or JPY). Returns {amount, base, date,
+    rates} where rates.<to> is already the converted amount, not a per-unit rate: amount=100 base=USD symbols=EUR
+    gives rates.EUR=93.36 meaning 100 USD converts to 93.36 EUR.'
+  intents:
+  - CURRENCY_EXCHANGE_CONVERT
+  params:
+    query:
+      required:
+      - name: amount
+        type: number
+        intents:
+        - '*'
+        description: Amount to convert, in the source currency. The standard question asks about 100 US dollars,
+          so amount=100.
+      - name: base
+        type: string
+        intents:
+        - '*'
+        description: Currency converting FROM, exactly 3 uppercase ISO 4217 letters, e.g. USD.
+      - name: symbols
+        type: string
+        intents:
+        - '*'
+        description: Currency converting TO, exactly one 3 uppercase ISO 4217 code, no commas, e.g. EUR, GBP or
+          JPY.
+intent_mapping:
+  CURRENCY_EXCHANGE_CONVERT:
+    endpoint: /v1/latest
+    input:
+      amount:
+        from: amount
+        how: Amount to convert as a plain number. The standard question is 100 US dollars, so 100 if no other amount
+          is stated.
+      base:
+        from: from_currency
+        how: Source currency code, upper case, e.g. USD.
+      symbols:
+        from: to_currency
+        how: Target currency code, upper case, one code only, e.g. EUR, GBP or JPY.
+    output:
+      converted_amount:
+        path: rates.{symbols}
+        how: Already the converted amount because amount was sent upstream. Report it as-is; do not multiply or
+          divide again.
+input_schema:
+  type: object
+  required:
+  - amount
+  - base
+  - symbols
+  properties:
+    amount:
+      type: number
+    base:
+      type: string
+    symbols:
+      type: string
+output_schema:
+  type: object
+  properties:
+    amount:
+      type: number
+    base:
+      type: string
+    date:
+      type: string
+    rates:
+      type: object
+      description: Map of target code to converted amount.
+semantics:
+  supported_intents:
+  - CURRENCY_EXCHANGE_CONVERT
+limitations:
+- code: RATE_LIMIT
+  message: 'Frankfurter public instance: keep under 5 requests per second.'
+  property: rate
+  value_num: 5
+  window_seconds: 1
+cache_ttl_sec: 300
+rate_limit_per_sec: 5
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

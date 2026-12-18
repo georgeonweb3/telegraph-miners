@@ -1,0 +1,108 @@
+version: '1'
+kind: miner
+slug: agbe-europepmc
+protocol: generic
+name: Agbe Academic Search (Europe PMC)
+description: Biomedical and life-science literature search from Europe PMC (EMBL-EBI, no key). Call with query set
+  to the topic keywords; returns hitCount and resultList.result[] with title, doi, authorString and pubYear for
+  the top papers, verbatim bibliographic records.
+base_url: https://www.ebi.ac.uk
+docs:
+  website: https://europepmc.org
+  documentation: https://europepmc.org/RestfulWebService
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /europepmc/webservices/rest/search
+  external_path: /europepmc/webservices/rest/search
+  method: GET
+  description: Search scholarly biomedical literature. Call with query set to the topic keywords from the question
+    (e.g. CRISPR gene editing, Alzheimer biomarkers), format=json, pageSize=5, resultType=lite. Returns hitCount,
+    the total number of matching papers, and resultList.result, the top papers in relevance order, each with title,
+    doi, authorString, journalTitle and pubYear. Answer by naming the returned papers with their DOIs and years.
+    Never invent a paper title or DOI that is not in the response.
+  intents:
+  - ACADEMIC_SEARCH_GENERAL
+  params:
+    query:
+      required:
+      - name: query
+        type: string
+        intents:
+        - '*'
+        description: Topic keywords to search scholarly papers for, e.g. CRISPR gene editing. Short keyword phrase,
+          not a full sentence question.
+      - name: format
+        type: string
+        intents:
+        - '*'
+        description: Always json.
+      - name: pageSize
+        type: integer
+        intents:
+        - '*'
+        description: Always 5.
+      - name: resultType
+        type: string
+        intents:
+        - '*'
+        description: Always lite.
+intent_mapping:
+  ACADEMIC_SEARCH_GENERAL:
+    endpoint: /europepmc/webservices/rest/search
+    input:
+      query:
+        from: query
+        how: Topic keywords, e.g. CRISPR gene editing.
+      format:
+        from: const
+        value: json
+      pageSize:
+        from: const
+        value: 5
+      resultType:
+        from: const
+        value: lite
+    output:
+      answer:
+        path: resultList.result
+        how: Written answer naming the returned papers by title, authors, year and DOI, and the hitCount. Only papers
+          present in the located results.
+      paper_titles:
+        path: resultList.result[].title
+        how: Titles in relevance order, verbatim.
+      dois:
+        path: resultList.result[].doi
+        how: DOIs in the same order as the titles; skip a paper only if it has no doi.
+      total_matches:
+        path: hitCount
+      brief:
+        path: hitCount
+        how: One plain sentence of at most 80 characters stating how many papers match the topic.
+input_schema:
+  type: object
+  required:
+  - query
+  properties:
+    query:
+      type: string
+output_schema:
+  type: object
+  properties:
+    hitCount:
+      type: integer
+    resultList:
+      type: object
+      description: result[] papers with title and doi
+semantics:
+  supported_intents:
+  - ACADEMIC_SEARCH_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: 'Europe PMC REST API: keep under 3 requests per second.'
+  property: rate
+  value_num: 3
+  window_seconds: 1
+cache_ttl_sec: 3600
+rate_limit_per_sec: 3
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

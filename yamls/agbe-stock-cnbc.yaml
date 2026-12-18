@@ -1,0 +1,118 @@
+version: '1'
+kind: miner
+slug: agbe-stock-cnbc
+protocol: generic
+name: Agbe US Stock Price (CNBC)
+description: Current US equity share price in US dollars from CNBC's public quote service (no key). Call with symbols
+  set to the ticker (AAPL, MSFT, GOOGL, AMZN, NVDA); FormattedQuoteResult.FormattedQuote.0.last is the last traded
+  price as a numeric string, with exchange and last_time alongside.
+base_url: https://quote.cnbc.com
+docs:
+  website: https://www.cnbc.com
+  documentation: https://www.cnbc.com/quotes/
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /quote
+  external_path: /quote-html-webservice/restQuote/symbolType/symbol
+  method: GET
+  description: Current share price of a US-listed stock in US dollars. Call with symbols set to the single ticker
+    asked about, upper case (AAPL, MSFT, GOOGL, AMZN or NVDA), plus the fixed parameters requestMethod=itv, noform=1,
+    partnerId=2, fund=1, exthrs=1, output=json. Returns FormattedQuoteResult.FormattedQuote.0 with last as a numeric
+    string such as 328.73 (the last traded price in USD), name, exchange and last_time. The answer is that last
+    value coerced to a number. Outside market hours last is the most recent close, which is the current quote.
+  intents:
+  - STOCK_PRICE_US_EQUITY
+  params:
+    query:
+      required:
+      - name: symbols
+        type: string
+        intents:
+        - '*'
+        description: Single US stock ticker, upper case, e.g. AAPL, MSFT, GOOGL, AMZN, NVDA. One ticker only, no
+          commas.
+      - name: requestMethod
+        type: string
+        intents:
+        - '*'
+        description: Always exactly itv.
+      - name: noform
+        type: string
+        intents:
+        - '*'
+        description: Always exactly 1.
+      - name: partnerId
+        type: string
+        intents:
+        - '*'
+        description: Always exactly 2.
+      - name: fund
+        type: string
+        intents:
+        - '*'
+        description: Always exactly 1.
+      - name: exthrs
+        type: string
+        intents:
+        - '*'
+        description: Always exactly 1.
+      - name: output
+        type: string
+        intents:
+        - '*'
+        description: Always exactly json.
+intent_mapping:
+  STOCK_PRICE_US_EQUITY:
+    endpoint: /quote
+    input:
+      symbols:
+        from: ticker
+        how: Stock ticker upper case, e.g. AAPL.
+      requestMethod:
+        from: const
+        value: itv
+      noform:
+        from: const
+        value: '1'
+      partnerId:
+        from: const
+        value: '2'
+      fund:
+        from: const
+        value: '1'
+      exthrs:
+        from: const
+        value: '1'
+      output:
+        from: const
+        value: json
+    output:
+      price_usd:
+        path: FormattedQuoteResult.FormattedQuote.0.last
+        how: Numeric string; coerce to a number. Last traded price in US dollars.
+input_schema:
+  type: object
+  required:
+  - symbols
+  properties:
+    symbols:
+      type: string
+output_schema:
+  type: object
+  properties:
+    FormattedQuoteResult:
+      type: object
+      description: FormattedQuote.0.last is the USD price as a numeric string.
+semantics:
+  supported_intents:
+  - STOCK_PRICE_US_EQUITY
+limitations:
+- code: RATE_LIMIT
+  message: 'CNBC quote cache: keep under 2 requests per second.'
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 60
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

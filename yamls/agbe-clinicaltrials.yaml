@@ -1,0 +1,109 @@
+version: '1'
+kind: miner
+slug: agbe-clinicaltrials
+protocol: generic
+name: Agbe Clinical Trials (ClinicalTrials.gov)
+description: Registered clinical trial search from the official ClinicalTrials.gov API v2 (no key). Call with query.cond
+  set to the condition or topic keywords; returns totalCount and studies[] with protocolSection.identificationModule.nctId
+  and briefTitle and statusModule.overallStatus, verbatim registry records that can be cited by NCT number.
+base_url: https://clinicaltrials.gov
+docs:
+  website: https://clinicaltrials.gov
+  documentation: https://clinicaltrials.gov/data-api/api
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /api/v2/studies
+  external_path: /api/v2/studies
+  method: GET
+  description: Search registered clinical trials by condition or topic. Call with query.cond set to short condition
+    keywords extracted from the question (e.g. diabetes, breast cancer, Alzheimer disease), pageSize=5, countTotal=true,
+    format=json. Returns totalCount, the total number of matching registered trials, and studies, the first page
+    of registry records. Each study has protocolSection.identificationModule.nctId (the NCT registry id), briefTitle,
+    and protocolSection.statusModule.overallStatus (e.g. RECRUITING, COMPLETED). Answer by naming real trials from
+    the returned studies with their NCT ids and statuses, and cite https://clinicaltrials.gov/study/<nctId> for
+    each. Never invent a trial, NCT id or status that is not in the response.
+  intents:
+  - RESEARCH_QUERY_GENERAL
+  params:
+    query:
+      required:
+      - name: query.cond
+        type: string
+        intents:
+        - '*'
+        description: Condition or topic keywords only, e.g. diabetes or breast cancer. Extract the medical condition
+          from the question; do not send the whole question sentence.
+      - name: pageSize
+        type: integer
+        intents:
+        - '*'
+        description: Always 5.
+      - name: countTotal
+        type: string
+        intents:
+        - '*'
+        description: Always true so totalCount is returned.
+      - name: format
+        type: string
+        intents:
+        - '*'
+        description: Always json.
+intent_mapping:
+  RESEARCH_QUERY_GENERAL:
+    endpoint: /api/v2/studies
+    input:
+      query.cond:
+        from: question
+        how: Extract only the medical condition or topic keywords, e.g. diabetes, breast cancer, Alzheimer disease.
+          Not the whole question.
+      pageSize:
+        from: const
+        value: 5
+      countTotal:
+        from: const
+        value: 'true'
+      format:
+        from: const
+        value: json
+    output:
+      answer:
+        path: studies
+        how: One paragraph naming the returned trials by briefTitle, NCT id and overallStatus, and the totalCount
+          of matching registered trials. Only facts present in the located studies.
+      source_count:
+        path: totalCount
+        how: Total matching registered trials.
+      sources:
+        path: studies
+        how: 'One URL per returned study: https://clinicaltrials.gov/study/ followed by its protocolSection.identificationModule.nctId.'
+      brief:
+        path: totalCount
+        how: One plain sentence of at most 80 characters stating how many registered trials match the condition.
+input_schema:
+  type: object
+  required:
+  - query.cond
+  properties:
+    query.cond:
+      type: string
+output_schema:
+  type: object
+  properties:
+    totalCount:
+      type: integer
+    studies:
+      type: array
+      description: Registry records with nctId, briefTitle, overallStatus.
+semantics:
+  supported_intents:
+  - RESEARCH_QUERY_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: 'ClinicalTrials.gov API: keep under 2 requests per second.'
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 3600
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

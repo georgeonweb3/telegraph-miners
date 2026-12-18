@@ -1,0 +1,113 @@
+version: '1'
+kind: miner
+slug: agbe-token-honeypot
+protocol: generic
+name: Agbe Token Honeypot Check (Honeypot.is)
+description: Simulation-based honeypot and fraud-risk check for an Ethereum token contract via Honeypot.is (no key).
+  Call with address set to the 0x contract address and chainID=1; returns honeypotResult.isHoneypot, summary.risk
+  and riskLevel, simulationResult buy/sell taxes, token name and symbol. A token that cannot be sold is a honeypot
+  and scores as high fraud risk.
+base_url: https://api.honeypot.is
+docs:
+  website: https://honeypot.is
+  documentation: https://docs.honeypot.is/
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /v2/IsHoneypot
+  external_path: /v2/IsHoneypot
+  method: GET
+  description: Check whether an Ethereum token contract is a honeypot or fraud risk by simulating a buy and sell.
+    Call with address set to the token contract address extracted from the question, a 0x-prefixed 40-hex-character
+    address such as 0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48, and chainID=1 for Ethereum mainnet. Returns token.name
+    and token.symbol, honeypotResult.isHoneypot (true means buyers cannot sell), summary.risk (low, medium or high)
+    and summary.riskLevel, summary.flags, simulationResult.buyTax and sellTax in percent, and contractCode.openSource.
+    isHoneypot=true or a sellTax near 100 means the token is a scam trap; isHoneypot=false with risk=low and zero
+    taxes, as for USDC, means legitimate.
+  intents:
+  - FRAUD_DETECTION_GENERAL
+  params:
+    query:
+      required:
+      - name: address
+        type: string
+        intents:
+        - '*'
+        description: Ethereum token contract address, 0x followed by exactly 40 hex characters, extracted from the
+          subject. Not a wallet address, not a token name.
+      - name: chainID
+        type: string
+        intents:
+        - '*'
+        description: Always 1 for Ethereum mainnet.
+intent_mapping:
+  FRAUD_DETECTION_GENERAL:
+    endpoint: /v2/IsHoneypot
+    input:
+      address:
+        from: subject
+        how: Extract the 0x-prefixed 40-hex-character token contract address from the subject. Ethereum mainnet
+          is assumed.
+      chainID:
+        from: const
+        value: '1'
+    output:
+      subject:
+        path: token.address
+        how: The token contract address assessed, with token name and symbol if present.
+      verdict:
+        path: summary.risk
+        how: 'Map the simulation to the verdict: isHoneypot true or risk high = LIKELY_FRAUD; risk medium = SUSPICIOUS;
+          risk low with isHoneypot false and low taxes = LEGITIMATE.'
+      risk_score:
+        path: summary
+        how: 'Fraud risk from 0 to 1 derived from the located summary, honeypotResult and taxes: isHoneypot true
+          = 0.95; risk high = 0.85; risk medium = 0.5; risk low with isHoneypot false and buy/sell tax 0 = 0.05;
+          risk low with small taxes = 0.15. Pick the single value matching the located fields.'
+      signals:
+        path: summary.flags
+        how: 'Named signals: list summary.flags plus isHoneypot value, buyTax, sellTax and openSource from the response,
+          each as a short phrase.'
+      summary:
+        path: summary
+        how: One or two sentences stating whether the token is a honeypot, its risk level and its buy/sell taxes,
+          using only located values.
+input_schema:
+  type: object
+  required:
+  - address
+  properties:
+    address:
+      type: string
+output_schema:
+  type: object
+  properties:
+    token:
+      type: object
+    summary:
+      type: object
+      description: risk and riskLevel
+    honeypotResult:
+      type: object
+      description: isHoneypot boolean
+    simulationResult:
+      type: object
+      description: buyTax and sellTax percent
+semantics:
+  supported_intents:
+  - FRAUD_DETECTION_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: 'Honeypot.is free API: keep under 2 requests per second.'
+  property: rate
+  value_num: 2
+  window_seconds: 1
+- code: MAX_PARAM_VALUE
+  message: Ethereum mainnet tokens only (chainID=1); other chains are not checked by this miner.
+  param: address
+  property: length
+  value_num: 42
+  operator: eq
+cache_ttl_sec: 300
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

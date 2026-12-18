@@ -1,0 +1,125 @@
+version: '1'
+kind: miner
+slug: agbe-fx-ecb
+protocol: generic
+name: Agbe FX ECB (Frankfurter)
+description: ECB reference mid-market FX rates via the free Frankfurter API (no key). Answers how many EUR, CAD
+  or SEK one US dollar buys right now, as an exact number at rates.<quote> with base=USD. Daily ECB fixing, the
+  same reference the comparator uses.
+base_url: https://api.frankfurter.dev
+docs:
+  website: https://frankfurter.dev
+  documentation: https://frankfurter.dev/docs/
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /v1/latest
+  external_path: /v1/latest
+  method: GET
+  description: 'Latest ECB-referenced mid-market FX rate. Returns {amount, base, date, rates} where rates maps the
+    requested quote currency to how many units of it one unit of base buys. Always call with base=USD and symbols
+    set to the single 3-letter quote currency asked about: symbols=EUR for FX_NOW_EUR, symbols=CAD for FX_NOW_CAD,
+    symbols=SEK for FX_NOW_SEK. The answer is the number at rates.<quote>, e.g. rates.EUR=0.93362 means 1 USD =
+    0.93362 EUR. Do not invert it.'
+  intents:
+  - FX_NOW_EUR
+  - FX_NOW_CAD
+  - FX_NOW_SEK
+  params:
+    query:
+      required:
+      - name: base
+        type: string
+        intents:
+        - '*'
+        description: Base currency being converted FROM, exactly 3 uppercase ISO 4217 letters. For these intents
+          always USD.
+      - name: symbols
+        type: string
+        intents:
+        - '*'
+        description: 'Quote currency being converted TO, exactly one 3 uppercase ISO 4217 code, no commas: EUR,
+          CAD or SEK for these intents.'
+intent_mapping:
+  FX_NOW_EUR:
+    endpoint: /v1/latest
+    input:
+      base:
+        from: const
+        value: USD
+      symbols:
+        from: currency
+        how: 'The quote currency code, upper case, one code only: EUR for FX_NOW_EUR, CAD for FX_NOW_CAD, SEK for
+          FX_NOW_SEK.'
+    output:
+      rate:
+        path: rates.{symbols}
+        how: Quote currency units per 1 USD, exactly as returned. Do not invert.
+  FX_NOW_CAD:
+    endpoint: /v1/latest
+    input:
+      base:
+        from: const
+        value: USD
+      symbols:
+        from: currency
+        how: 'The quote currency code, upper case, one code only: EUR for FX_NOW_EUR, CAD for FX_NOW_CAD, SEK for
+          FX_NOW_SEK.'
+    output:
+      rate:
+        path: rates.{symbols}
+        how: Quote currency units per 1 USD, exactly as returned. Do not invert.
+  FX_NOW_SEK:
+    endpoint: /v1/latest
+    input:
+      base:
+        from: const
+        value: USD
+      symbols:
+        from: currency
+        how: 'The quote currency code, upper case, one code only: EUR for FX_NOW_EUR, CAD for FX_NOW_CAD, SEK for
+          FX_NOW_SEK.'
+    output:
+      rate:
+        path: rates.{symbols}
+        how: Quote currency units per 1 USD, exactly as returned. Do not invert.
+input_schema:
+  type: object
+  required:
+  - base
+  - symbols
+  properties:
+    base:
+      type: string
+      description: Base currency code, USD for these intents.
+    symbols:
+      type: string
+      description: Single quote currency code EUR, CAD or SEK.
+output_schema:
+  type: object
+  properties:
+    amount:
+      type: number
+      description: Always 1.0.
+    base:
+      type: string
+    date:
+      type: string
+      description: ECB reference date YYYY-MM-DD.
+    rates:
+      type: object
+      description: Map of quote code to rate per 1 USD.
+semantics:
+  supported_intents:
+  - FX_NOW_EUR
+  - FX_NOW_CAD
+  - FX_NOW_SEK
+limitations:
+- code: RATE_LIMIT
+  message: 'Frankfurter public instance: keep under 5 requests per second.'
+  property: rate
+  value_num: 5
+  window_seconds: 1
+cache_ttl_sec: 300
+rate_limit_per_sec: 5
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

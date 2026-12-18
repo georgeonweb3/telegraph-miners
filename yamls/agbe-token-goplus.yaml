@@ -1,0 +1,90 @@
+version: '1'
+kind: miner
+slug: agbe-token-goplus
+protocol: generic
+name: Agbe Token Holder Count (GoPlus)
+description: Distinct holder count for an Ethereum ERC-20 token from the GoPlus token-security API (no key). Call
+  /api/v1/token_security/1 with contract_addresses set to the lower-case 0x contract address; result.<address>.holder_count
+  is the number of distinct holder addresses as a numeric string, with token_symbol and token_name alongside. Ethereum
+  mainnet only.
+base_url: https://api.gopluslabs.io
+docs:
+  website: https://gopluslabs.io
+  documentation: https://docs.gopluslabs.io/reference/token-security-api
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /api/v1/token_security/1
+  external_path: /api/v1/token_security/1
+  method: GET
+  description: Count distinct holder addresses of an Ethereum mainnet ERC-20 token. The 1 in the path is the Ethereum
+    chain id and is fixed. Call with contract_addresses set to the token contract address extracted from the question,
+    0x followed by 40 hex characters, converted to ALL LOWER CASE, e.g. 0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48
+    for USDC. Returns code=1 and result, an object keyed by that same lower-case address, whose value holds holder_count
+    as a numeric string (e.g. 9512781 for USDC), token_symbol, token_name, buy_tax, sell_tax and is_honeypot. The
+    answer is holder_count coerced to a number. If result is empty the token is not indexed on Ethereum mainnet.
+  intents:
+  - TOKEN_HOLDER_COUNT_GENERAL
+  params:
+    query:
+      required:
+      - name: contract_addresses
+        type: string
+        intents:
+        - '*'
+        description: Ethereum token contract address, 0x plus 40 hex characters, ALL LOWER CASE. Extract it from
+          the token named in the question; a checksummed mixed-case address must be lower-cased before sending.
+intent_mapping:
+  TOKEN_HOLDER_COUNT_GENERAL:
+    endpoint: /api/v1/token_security/1
+    input:
+      contract_addresses:
+        from: token
+        how: Extract the 0x 40-hex token contract address and lower-case every letter. Ethereum mainnet only; the
+          chain input does not change the fixed chain id 1 in the path.
+    output:
+      token:
+        path: result
+        how: The lower-case contract address that keys the result object.
+      chain:
+        path: code
+        how: Report Ethereum mainnet. code=1 in the response means the lookup succeeded; the chain checked is always
+          Ethereum (chain id 1).
+      holders_count:
+        path: result.{contract_addresses}.holder_count
+        how: Numeric string; coerce to a number. Distinct holder addresses.
+      token_symbol:
+        path: result.{contract_addresses}.token_symbol
+input_schema:
+  type: object
+  required:
+  - contract_addresses
+  properties:
+    contract_addresses:
+      type: string
+output_schema:
+  type: object
+  properties:
+    code:
+      type: integer
+    result:
+      type: object
+      description: Keyed by lower-case address; holder_count numeric string.
+semantics:
+  supported_intents:
+  - TOKEN_HOLDER_COUNT_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: 'GoPlus free tier: keep under 2 requests per second.'
+  property: rate
+  value_num: 2
+  window_seconds: 1
+- code: MAX_PARAM_VALUE
+  message: Ethereum mainnet tokens only; holder counts for other chains are not served by this miner.
+  param: contract_addresses
+  property: length
+  value_num: 42
+  operator: eq
+cache_ttl_sec: 300
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
