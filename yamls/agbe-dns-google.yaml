@@ -15,18 +15,11 @@ endpoints:
 - path: /resolve
   external_path: /resolve
   method: GET
-  description: 'Resolve one DNS record type for one domain using Google Public DNS. Call with name set to the bare
-    domain (e.g. example.com, google.com, no scheme, no path, no trailing dot needed) and type set to the record
-    type in upper case: A, AAAA, MX, TXT, CNAME, NS, SOA or PTR. For email security use type=MX for mail exchangers
-    or type=TXT for SPF/DMARC text records. Returns Status (0 means NOERROR, 3 means NXDOMAIN, other values are
-    DNS errors), Question, and Answer, a list of records each with name, type, TTL and data. The lookup succeeded
-    only when Status is 0. A record of the requested type exists only when Status is 0 AND Answer is present with
-    at least one entry; if Status is 0 but Answer is absent, the domain exists but has no record of that type, so
-    has_record is false while lookup_ok is true. Answer rules: has_record is true only when Status is 0 AND Answer
-    is present with at least one record; has_record is false when Status is non-zero OR Answer is absent or empty,
-    including Status 0 with no Answer (domain exists, no record of that type). lookup_ok is true if and only if
-    Status is 0. Never guess: read Status and Answer from the actual response for the exact name and type asked
-    about.'
+  description: 'Resolve one DNS record type for one domain using Google Public DNS. name is the bare domain (for
+    DMARC use _dmarc.<domain>; for DKIM with a selector use <selector>._domainkey.<domain>). type is the real DNS
+    type: MX for mail, TXT for SPF/DMARC/DKIM text records, or A/AAAA/CNAME/NS/SOA/PTR. Never send DMARC, SPF or
+    DKIM as type. Returns Status (0=NOERROR, 3=NXDOMAIN) and Answer[] records. lookup_ok is true iff Status is 0.
+    has_record is true iff Status is 0 AND Answer has at least one record.'
   intents:
   - DNS_RECORD_LOOKUP_GENERAL
   - EMAIL_SECURITY_GENERAL
@@ -80,3 +73,36 @@ cache_ttl_sec: 300
 rate_limit_per_sec: 5
 circuit_threshold: 5
 circuit_cooldown_seconds: 60
+intent_mapping:
+  DNS_RECORD_LOOKUP_GENERAL:
+    endpoint: /resolve
+    input:
+      name:
+        from: name
+        how: Bare domain. If record_type is DMARC, prefix the domain with _dmarc. (e.g. _dmarc.google.com). If DKIM
+          and a selector is given, use <selector>._domainkey.<domain>. Otherwise the bare domain, no scheme/path.
+      type:
+        from: record_type
+        how: 'DNS type to actually query: MX stays MX; TXT, SPF, DMARC and DKIM all become TXT; A, AAAA, CNAME,
+          NS, SOA, PTR stay as given, upper case. Never send DMARC, SPF or DKIM as the type.'
+    output:
+      has_record:
+        path: Status
+        how: true only when Status is 0 AND the Answer list in the response is present with at least one record.
+          false when Status is non-zero or Answer is absent/empty.
+  EMAIL_SECURITY_GENERAL:
+    endpoint: /resolve
+    input:
+      name:
+        from: domain
+        how: Bare domain. If record_type is DMARC, prefix the domain with _dmarc. (e.g. _dmarc.google.com). If DKIM
+          and a selector is given, use <selector>._domainkey.<domain>. Otherwise the bare domain, no scheme/path.
+      type:
+        from: record_type
+        how: 'DNS type to actually query: MX stays MX; TXT, SPF, DMARC and DKIM all become TXT; A, AAAA, CNAME,
+          NS, SOA, PTR stay as given, upper case. Never send DMARC, SPF or DKIM as the type.'
+    output:
+      lookup_ok:
+        path: Status
+        how: true if and only if Status is 0 (NOERROR). Any other Status value means false. Answer presence does
+          not change lookup_ok.

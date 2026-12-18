@@ -2,25 +2,23 @@ version: '1'
 kind: miner
 slug: agbe-btc-blockstream
 protocol: generic
-name: Agbe Bitcoin Balance & Tx (Blockstream)
-description: Bitcoin wallet balance and transaction lookup from Blockstream's public Esplora API (no key). Address
-  endpoint returns chain_stats funded/spent satoshi sums (balance BTC = (funded_txo_sum - spent_txo_sum) / 100000000).
-  Tx endpoint returns status.confirmed and status.block_height for a txid. Small JSON responses, Bitcoin mainnet
-  only.
-base_url: https://blockstream.info
+name: Agbe Ethereum Wallet Balance & Tx (Blockscout)
+description: Ethereum wallet balance and transaction lookup from Blockscout (no key). Address endpoint returns coin_balance
+  in wei; balance ETH = coin_balance / 1000000000000000000. Tx endpoint returns block_number, status, from/to hashes
+  and value in wei. Small JSON, Ethereum mainnet.
+base_url: https://eth.blockscout.com
 docs:
-  website: https://blockstream.info
-  documentation: https://github.com/Blockstream/esplora/blob/master/API.md
+  website: https://eth.blockscout.com
+  documentation: https://docs.blockscout.com/for-developers/apis
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /address
-  external_path: /api/address/{address}
+- path: /api/v2/addresses
+  external_path: /api/v2/addresses/{address}
   method: GET
-  description: 'Confirmed Bitcoin balance of one address. The address path segment is the bare Bitcoin address (1...,
-    3... or bc1...), no chain prefix. Returns {address, chain_stats:{funded_txo_sum, spent_txo_sum, tx_count}, mempool_stats:{...}}
-    with sums in satoshis. The balance in whole BTC is (chain_stats.funded_txo_sum - chain_stats.spent_txo_sum)
-    / 100000000. Example: funded 5786350651, spent 0 gives 57.86350651 BTC. Use chain_stats (confirmed) only, never
-    mempool_stats, and always divide satoshis by 100000000.'
+  description: Ethereum balance of one address. The address path segment is the 0x address. Returns coin_balance
+    in wei as a string, hash, exchange_rate. balance in whole ETH = coin_balance / 1000000000000000000 (e.g. coin_balance
+    5972408052636643746 = 5.972408052636643746 ETH). Never report wei as the balance. token_symbol is ETH, chain
+    is Ethereum.
   intents:
   - WALLET_BALANCE_CHECK_GENERAL
   params:
@@ -30,96 +28,90 @@ endpoints:
         type: string
         intents:
         - '*'
-        description: Bare Bitcoin mainnet address, e.g. 1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa or a bc1... address.
-          No prefix, no spaces.
-- path: /tx
-  external_path: /api/tx/{txid}
+        description: Ethereum 0x address, 42 characters, exactly as given.
+- path: /api/v2/transactions
+  external_path: /api/v2/transactions/{hash}
   method: GET
-  description: Look up one Bitcoin transaction by its 64-hex txid. Returns {txid, vin[], vout[], status:{confirmed,
-    block_height, block_hash, block_time}}. block_number is status.block_height (absent/null while unconfirmed).
-    Status is confirmed when status.confirmed is true, otherwise unconfirmed/mempool. Sender is vin[0].prevout.scriptpubkey_address
-    when present; recipient is vout[0].scriptpubkey_address; transferred value in BTC is the sum of vout[].value
-    satoshis divided by 100000000.
+  description: Look up one Ethereum transaction by its 0x 64-hex hash. Returns hash, block_number (decimal), status
+    (ok or error), result, from.hash, to.hash, value in wei as a string, timestamp. block_number is block_number
+    exactly. value_eth = value / 1000000000000000000. status confirmed when block_number is present. 404 means the
+    tx is not on Ethereum mainnet.
   intents:
   - ONCHAIN_TX_LOOKUP_GENERAL
   params:
     path:
       required:
-      - name: txid
+      - name: hash
         type: string
         intents:
         - '*'
-        description: 64-character hex Bitcoin transaction id, lower case, no 0x prefix.
+        description: 0x-prefixed 64-hex Ethereum transaction hash.
 intent_mapping:
   WALLET_BALANCE_CHECK_GENERAL:
-    endpoint: /address
+    endpoint: /api/v2/addresses
     input:
       address:
         from: address
-        how: Bare Bitcoin address exactly as given, no chain prefix.
+        how: 0x Ethereum address exactly as given. Chain is Ethereum mainnet.
     output:
       address:
-        path: address
+        path: hash
       chain:
-        path: address
-        how: Always the word Bitcoin.
+        path: hash
+        how: Always the word Ethereum.
       balance:
-        path: chain_stats
-        how: (funded_txo_sum - spent_txo_sum) / 100000000, in whole BTC. Example funded 5786350651 spent 0 = 57.86350651.
+        path: coin_balance
+        how: Wei divided by 1000000000000000000, whole ETH.
       token_symbol:
-        path: address
-        how: Always BTC.
+        path: hash
+        how: Always ETH.
   ONCHAIN_TX_LOOKUP_GENERAL:
-    endpoint: /tx
+    endpoint: /api/v2/transactions
     input:
-      txid:
+      hash:
         from: tx_hash
-        how: 64-hex Bitcoin txid, strip any 0x prefix.
+        how: 0x-prefixed 64-hex Ethereum tx hash exactly as given.
     output:
       tx_hash:
-        path: txid
+        path: hash
       status:
-        path: status.confirmed
-        how: true means confirmed, false means unconfirmed in mempool.
+        path: status
+        how: confirmed when block_number present; ok means success.
       from:
-        path: vin.0.prevout.scriptpubkey_address
-        how: Sender address; may be absent for coinbase transactions.
+        path: from.hash
       to:
-        path: vout.0.scriptpubkey_address
-        how: First recipient address.
+        path: to.hash
       block_number:
-        path: status.block_height
-        how: Block height the tx was included in; null if unconfirmed.
+        path: block_number
+        how: Decimal block height exactly as returned.
       value_eth:
-        path: vout
-        how: Sum of vout value satoshis / 100000000, in BTC (field name is generic).
+        path: value
+        how: Wei divided by 1000000000000000000, whole ETH.
 input_schema:
   type: object
   properties:
     address:
       type: string
-    txid:
+    hash:
       type: string
 output_schema:
   type: object
   properties:
-    chain_stats:
-      type: object
-      description: funded_txo_sum/spent_txo_sum in satoshis
-    status:
-      type: object
-      description: confirmed, block_height
-    vin:
-      type: array
-    vout:
-      type: array
+    coin_balance:
+      type: string
+      description: Wei.
+    block_number:
+      type: integer
+    value:
+      type: string
+      description: Wei.
 semantics:
   supported_intents:
   - WALLET_BALANCE_CHECK_GENERAL
   - ONCHAIN_TX_LOOKUP_GENERAL
 limitations:
 - code: RATE_LIMIT
-  message: 'Blockstream Esplora public API: keep under 2 requests per second.'
+  message: 'Blockscout public API: keep under 2 requests per second.'
   property: rate
   value_num: 2
   window_seconds: 1

@@ -4,8 +4,8 @@ slug: agbe-federal-register
 protocol: generic
 name: Agbe US Federal Register Monitor
 description: US federal regulatory document monitoring from the official Federal Register API (no key). Search by
-  term; returns count of matching documents and the newest results with title, type, publication_date and html_url,
-  field-selected so the response stays small. Primary-source US rulemaking evidence.
+  term with a publication-date floor for the requested period; returns count of matching documents in that period
+  and the newest results with title, type, publication_date and html_url.
 base_url: https://www.federalregister.gov
 docs:
   website: https://www.federalregister.gov
@@ -15,12 +15,12 @@ endpoints:
 - path: /api/v1/documents.json
   external_path: /api/v1/documents.json
   method: GET
-  description: Search US Federal Register documents (rules, proposed rules, notices) by topic. Call with conditions[term]
-    set to short search keywords naming the company, product or concern (e.g. climate disclosure, stablecoin, PFAS),
-    per_page=3, order=newest, and fields[] repeated for title, publication_date, html_url, type. Returns {count,
-    total_pages, results:[{title, type, publication_date, html_url}]}. filing_count is count (10000 means at least
-    10000 matches). filings are the result titles with their type and publication_date, newest first; urls are the
-    html_url values in the same order. Only report documents present in results.
+  description: Search US Federal Register documents (rules, proposed rules, notices) for a company, product or concern
+    in a period. conditions[term] is short keywords (e.g. stablecoin, climate disclosure, PFAS, or a company name).
+    conditions[publication_date][gte] is the period start date YYYY-MM-DD (last 12 months = today minus 12 months;
+    last 6 months = minus 6; last 30 days = minus 30 days; last year = minus 12 months). per_page=3, order=newest,
+    fields[] repeated for title, publication_date, html_url, type. Returns count (documents matching in the period;
+    10000 means at least 10000) and results newest first. filing_count is count. Only report documents in results.
   intents:
   - REGULATORY_FILING_MONITOR_GENERAL
   params:
@@ -30,8 +30,12 @@ endpoints:
         type: string
         intents:
         - '*'
-        description: Short search keywords, e.g. climate disclosure or stablecoin. Not a full sentence, no period
-          words.
+        description: Short search keywords naming the company, product or concern. No period words.
+      - name: conditions[publication_date][gte]
+        type: string
+        intents:
+        - '*'
+        description: Period start date YYYY-MM-DD computed from the requested period.
       - name: per_page
         type: integer
         intents:
@@ -41,13 +45,12 @@ endpoints:
         type: string
         intents:
         - '*'
-        description: Always exactly newest.
+        description: Always newest.
       - name: fields[]
         type: string
         intents:
         - '*'
-        description: Always repeat fields[] for title, publication_date, html_url and type to keep the response
-          small.
+        description: Repeat fields[] for title, publication_date, html_url, type.
 intent_mapping:
   REGULATORY_FILING_MONITOR_GENERAL:
     endpoint: /api/v1/documents.json
@@ -55,6 +58,10 @@ intent_mapping:
       conditions[term]:
         from: entity
         how: Short keywords naming the company, product or concern. Leave the period out.
+      conditions[publication_date][gte]:
+        from: period
+        how: 'Start date of the period as YYYY-MM-DD: last 12 months or last year = 12 months before today; last
+          6 months = 6 months before; last 90 days = 90 days before; last 30 days = 30 days before.'
       per_page:
         from: const
         value: 3
@@ -67,10 +74,10 @@ intent_mapping:
     output:
       entity:
         path: description
-        how: Name the topic searched.
+        how: Name the company, product or concern searched.
       filing_count:
         path: count
-        how: Matching documents; 10000 means at least 10000.
+        how: Documents matching in the period; 10000 means at least 10000.
       filings:
         path: results
         how: Titles of newest documents with type and publication_date, newest first.

@@ -15,14 +15,15 @@ endpoints:
 - path: /route
   external_path: /route/v1/driving/{coords}
   method: GET
-  description: 'Driving time between two places. The coords path segment is origin longitude,latitude then a semicolon
-    then destination longitude,latitude, longitude FIRST: London to Paris is -0.1278,51.5074;2.3522,48.8566. Geocode
-    place names to longitude,latitude decimal degrees (longitude FIRST). Known examples: London -0.1278,51.5074;
+  description: 'Driving time between two places. coords is origin_lon,origin_lat;destination_lon,destination_lat,
+    LONGITUDE FIRST. Build coords as origin_lon,origin_lat;destination_lon,destination_lat. Coordinates given in
+    the question are latitude,longitude pairs: SWAP each pair so longitude comes first. Example: London (51.5074,-0.1278)
+    to Paris (48.8566,2.3522) becomes -0.1278,51.5074;2.3522,48.8566. Place names without coords: London -0.1278,51.5074;
     Paris 2.3522,48.8566; Berlin 13.4050,52.5200; New York -74.0060,40.7128; Los Angeles -118.2437,34.0522; Lagos
-    3.3792,6.5244; Tokyo 139.6503,35.6762; Sydney 151.2093,-33.8688. Always send overview=false. Returns {code:Ok,
-    routes:[{duration, distance, legs[]}], waypoints[]}. The answer duration is routes[0].duration in seconds exactly
-    as returned (533.7 means about 9 minutes); distance is routes[0].distance in metres. This is free-flow road
-    time without live traffic. If code is not Ok, say no driving route was found.'
+    3.3792,6.5244; Abuja 7.4951,9.0579; Tokyo 139.6503,35.6762; Sydney 151.2093,-33.8688; San Francisco -122.4194,37.7749;
+    Chicago -87.6298,41.8781; Toronto -79.3832,43.6532; Dubai 55.2708,25.2048. Always overview=false. Returns routes[0].duration
+    in seconds and routes[0].distance in metres. duration answer is routes[0].duration seconds exactly as returned,
+    free-flow without live traffic. If code is not Ok, no driving route was found.'
   intents:
   - ROUTE_ETA_GENERAL
   params:
@@ -32,10 +33,12 @@ endpoints:
         type: string
         intents:
         - '*'
-        description: 'Origin lon,lat;destination lon,lat with longitude first, e.g. -0.1278,51.5074;2.3522,48.8566
-          for London to Paris. Geocode place names to longitude,latitude decimal degrees (longitude FIRST). Known
-          examples: London -0.1278,51.5074; Paris 2.3522,48.8566; Berlin 13.4050,52.5200; New York -74.0060,40.7128;
-          Los Angeles -118.2437,34.0522; Lagos 3.3792,6.5244; Tokyo 139.6503,35.6762; Sydney 151.2093,-33.8688.'
+        description: 'Build coords as origin_lon,origin_lat;destination_lon,destination_lat. Coordinates given in
+          the question are latitude,longitude pairs: SWAP each pair so longitude comes first. Example: London (51.5074,-0.1278)
+          to Paris (48.8566,2.3522) becomes -0.1278,51.5074;2.3522,48.8566. Place names without coords: London -0.1278,51.5074;
+          Paris 2.3522,48.8566; Berlin 13.4050,52.5200; New York -74.0060,40.7128; Los Angeles -118.2437,34.0522;
+          Lagos 3.3792,6.5244; Abuja 7.4951,9.0579; Tokyo 139.6503,35.6762; Sydney 151.2093,-33.8688; San Francisco
+          -122.4194,37.7749; Chicago -87.6298,41.8781; Toronto -79.3832,43.6532; Dubai 55.2708,25.2048.'
     query:
       required:
       - name: overview
@@ -49,10 +52,13 @@ intent_mapping:
     input:
       coords:
         from: origin
-        how: 'Origin lon,lat;destination lon,lat, longitude first. Geocode place names to longitude,latitude decimal
-          degrees (longitude FIRST). Known examples: London -0.1278,51.5074; Paris 2.3522,48.8566; Berlin 13.4050,52.5200;
-          New York -74.0060,40.7128; Los Angeles -118.2437,34.0522; Lagos 3.3792,6.5244; Tokyo 139.6503,35.6762;
-          Sydney 151.2093,-33.8688.'
+        how: 'Build coords as origin_lon,origin_lat;destination_lon,destination_lat. Coordinates given in the question
+          are latitude,longitude pairs: SWAP each pair so longitude comes first. Example: London (51.5074,-0.1278)
+          to Paris (48.8566,2.3522) becomes -0.1278,51.5074;2.3522,48.8566. Place names without coords: London -0.1278,51.5074;
+          Paris 2.3522,48.8566; Berlin 13.4050,52.5200; New York -74.0060,40.7128; Los Angeles -118.2437,34.0522;
+          Lagos 3.3792,6.5244; Abuja 7.4951,9.0579; Tokyo 139.6503,35.6762; Sydney 151.2093,-33.8688; San Francisco
+          -122.4194,37.7749; Chicago -87.6298,41.8781; Toronto -79.3832,43.6532; Dubai 55.2708,25.2048. Use BOTH
+          origin and destination from the question.'
       overview:
         from: const
         value: 'false'

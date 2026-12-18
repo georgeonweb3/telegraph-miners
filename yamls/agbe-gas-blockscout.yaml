@@ -2,62 +2,91 @@ version: '1'
 kind: miner
 slug: agbe-gas-blockscout
 protocol: generic
-name: Agbe Ethereum Gas Price (Blockscout)
-description: Current Ethereum mainnet gas price in gwei from Blockscout's public stats API (no key). One no-parameter
-  call returns gas_prices {slow, average, fast} in gwei, the ETH coin price and the update timestamp in a small
-  JSON object.
-base_url: https://eth.blockscout.com
+name: Agbe Gas Price (Etherscan v2)
+description: Current gas price in gwei for an EVM chain via Etherscan API v2 gas oracle (no key, chainid selects
+  the chain). Returns SafeGasPrice, ProposeGasPrice, FastGasPrice and suggestBaseFee in gwei. gas_price_gwei is
+  ProposeGasPrice.
+base_url: https://api.etherscan.io
 docs:
-  website: https://eth.blockscout.com
-  documentation: https://docs.blockscout.com/for-developers/apis
+  website: https://etherscan.io
+  documentation: https://docs.etherscan.io/etherscan-v2
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /api/v2/stats
-  external_path: /api/v2/stats
+- path: /v2/api
+  external_path: /v2/api
   method: GET
-  description: 'Current Ethereum gas price. No parameters. Returns {gas_prices:{slow, average, fast}, coin_price,
-    gas_price_updated_at, average_block_time, ...} with gas prices already in gwei. gas_price_gwei is gas_prices.average
-    exactly as returned (e.g. 0.13). Do not convert units: the values are gwei, not wei. chain is Ethereum. If a
-    transfer cost is asked, a standard 21000-gas transfer costs 21000 x gas_price_gwei x coin_price / 1000000000
-    US dollars.'
+  description: 'Current gas price for a chain. Call with chainid (Ethereum=1, Polygon=137, BNB/BSC=56, Arbitrum=42161,
+    Base=8453, Optimism=10, Avalanche=43114, Linea=59144), module=gastracker, action=gasoracle. Returns result with
+    SafeGasPrice, ProposeGasPrice, FastGasPrice, suggestBaseFee, all in gwei as decimal strings. gas_price_gwei
+    is ProposeGasPrice exactly as returned. chain is the chain asked about. transfer_fee_usd only if a coin price
+    is known: 21000 x gas_price_gwei x coin_price_usd / 1000000000.'
   intents:
   - GAS_PRICE_GENERAL
-  params: {}
+  params:
+    query:
+      required:
+      - name: chainid
+        type: string
+        intents:
+        - '*'
+        description: 'Chain id number: Ethereum/mainnet=1, Polygon=137, BNB/BSC=56, Arbitrum=42161, Base=8453, Optimism=10,
+          Avalanche=43114, Linea=59144, Scroll=534352, zkSync=324. Default 1 if unnamed.'
+      - name: module
+        type: string
+        intents:
+        - '*'
+        description: Always gastracker.
+      - name: action
+        type: string
+        intents:
+        - '*'
+        description: Always gasoracle.
 intent_mapping:
   GAS_PRICE_GENERAL:
-    endpoint: /api/v2/stats
-    input: {}
+    endpoint: /v2/api
+    input:
+      chainid:
+        from: chain
+        how: 'Chain id number: Ethereum/mainnet=1, Polygon=137, BNB/BSC=56, Arbitrum=42161, Base=8453, Optimism=10,
+          Avalanche=43114, Linea=59144, Scroll=534352, zkSync=324. Default 1 if unnamed.'
+      module:
+        from: const
+        value: gastracker
+      action:
+        from: const
+        value: gasoracle
     output:
       chain:
-        path: gas_price_updated_at
-        how: Always the word Ethereum.
+        path: result
+        how: Name of the chain asked about.
       gas_price_gwei:
-        path: gas_prices.average
-        how: Average gas price in gwei, exactly as returned.
+        path: result.ProposeGasPrice
+        how: Proposed gas price in gwei, exactly as returned.
       as_of:
-        path: gas_price_updated_at
+        path: result.LastBlock
+        how: Latest block number the reading is from.
 input_schema:
   type: object
-  properties: {}
+  required:
+  - chainid
+  properties:
+    chainid:
+      type: string
 output_schema:
   type: object
   properties:
-    gas_prices:
+    result:
       type: object
-      description: slow/average/fast in gwei
-    coin_price:
-      type: string
-    gas_price_updated_at:
-      type: string
+      description: SafeGasPrice/ProposeGasPrice/FastGasPrice in gwei.
 semantics:
   supported_intents:
   - GAS_PRICE_GENERAL
 limitations:
 - code: RATE_LIMIT
-  message: 'Blockscout public API: keep under 2 requests per second.'
+  message: 'Etherscan v2 without key: 1 call per 5 seconds.'
   property: rate
-  value_num: 2
-  window_seconds: 1
+  value_num: 1
+  window_seconds: 5
 cache_ttl_sec: 60
 rate_limit_per_sec: 2
 circuit_threshold: 5
