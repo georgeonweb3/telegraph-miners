@@ -3,9 +3,9 @@ kind: miner
 slug: agbe-fx-convert
 protocol: generic
 name: Agbe Currency Convert (Frankfurter)
-description: Convert 100 US dollars to EUR, GBP or JPY at the ECB reference mid-market rate via the free Frankfurter
-  API (no key). amount is fixed at 100 and base fixed at USD upstream, so rates.<to> in the response is already
-  the converted amount (rates.EUR=93.36 means 100 USD = 93.36 EUR).
+description: Currency conversion at ECB reference mid-market rates via the free Frankfurter API (no key). Send amount
+  (the amount to convert, 100 in the standard question), base (currency converting FROM) and symbols (single currency
+  converting TO); rates.<symbols> in the response is already the converted amount.
 base_url: https://api.frankfurter.dev
 docs:
   website: https://frankfurter.dev
@@ -15,11 +15,13 @@ endpoints:
 - path: /v1/latest
   external_path: /v1/latest
   method: GET
-  description: 'Convert exactly 100 US dollars to the target currency. ALWAYS call with amount=100 and base=USD,
-    and symbols set to the single target currency code asked about: EUR, GBP or JPY. Never change amount from 100
-    and never change base from USD for these questions. Returns {amount:100, base:USD, date, rates} where rates.<target>
-    is the converted amount, e.g. symbols=EUR gives rates.EUR=93.36 meaning 100 USD = 93.36 EUR. Report rates.<target>
-    as-is; it is not a per-unit rate.'
+  description: 'Convert an amount between fiat currencies. Call with amount set to the exact amount to convert from
+    the question (100 for ''how much is 100 US dollars in EUR''), base set to the 3-letter currency converting FROM
+    (USD in that example), and symbols set to the single 3-letter currency converting TO (EUR, GBP or JPY in that
+    example). Examples: 100 USD to EUR = amount=100, base=USD, symbols=EUR, answer rates.EUR about 93.36. 250 EUR
+    to USD = amount=250, base=EUR, symbols=USD, answer rates.USD. Returns {amount, base, date, rates} where rates.<symbols>
+    is already the converted amount, not a per-unit rate. Report that number as the converted amount; do not multiply
+    or divide it again.'
   intents:
   - CURRENCY_EXCHANGE_CONVERT
   params:
@@ -29,36 +31,18 @@ endpoints:
         type: number
         intents:
         - '*'
-        description: Always exactly 100. The question is how much 100 US dollars converts to.
+        description: Exact amount to convert as a plain number, e.g. 100. Read it from the question.
       - name: base
         type: string
         intents:
         - '*'
-        description: Always exactly USD.
+        description: Currency converting FROM, 3 uppercase ISO letters, e.g. USD or EUR. Read it from the question.
       - name: symbols
         type: string
         intents:
         - '*'
-        description: Currency converting TO, exactly one 3 uppercase ISO 4217 code, no commas, e.g. EUR, GBP or
-          JPY.
-intent_mapping:
-  CURRENCY_EXCHANGE_CONVERT:
-    endpoint: /v1/latest
-    input:
-      amount:
-        from: const
-        value: 100
-      base:
-        from: const
-        value: USD
-      symbols:
-        from: to_currency
-        how: 'Target currency code, upper case, one code only: EUR, GBP or JPY.'
-    output:
-      converted_amount:
-        path: rates.{symbols}
-        how: Already the converted amount because amount was sent upstream. Report it as-is; do not multiply or
-          divide again.
+        description: Currency converting TO, one 3 uppercase ISO code, e.g. EUR, GBP, JPY or USD. Read it from the
+          question.
 input_schema:
   type: object
   required:
@@ -68,10 +52,16 @@ input_schema:
   properties:
     amount:
       type: number
+      description: Amount to convert
+      default: 100
     base:
       type: string
+      description: From currency
+      default: USD
     symbols:
       type: string
+      description: To currency
+      default: EUR
 output_schema:
   type: object
   properties:
@@ -87,6 +77,8 @@ output_schema:
 semantics:
   supported_intents:
   - CURRENCY_EXCHANGE_CONVERT
+  signal_mapping:
+    label_field: rates
 limitations:
 - code: RATE_LIMIT
   message: 'Frankfurter public instance: keep under 5 requests per second.'
