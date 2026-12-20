@@ -2,69 +2,91 @@ version: '1'
 kind: miner
 slug: agbe-btc-blockstream
 protocol: generic
-name: Agbe Ethereum Wallet Balance (Blockscout)
-description: Ethereum wallet balance from Blockscout (no key). Address endpoint returns coin_balance in wei; balance
-  ETH = coin_balance / 1000000000000000000. Small JSON, Ethereum mainnet native coin.
-base_url: https://eth.blockscout.com
+name: Agbe Ethereum Wallet Balance (Routescan)
+description: Ethereum wallet balance from Routescan Etherscan-compatible API (no key). result is wei; balance ETH = result
+  / 1000000000000000000.
+base_url: https://api.routescan.io
 docs:
-  website: https://eth.blockscout.com
-  documentation: https://docs.blockscout.com/for-developers/apis
+  website: https://routescan.io
+  documentation: https://routescan.io/documentation
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /api/v2/addresses
-  external_path: /api/v2/addresses/{address}
+- path: /balance
+  external_path: /v2/network/mainnet/evm/1/etherscan/api
   method: GET
-  description: Ethereum balance of one address. The address path segment is the 0x address. Returns coin_balance
-    in wei as a string, hash, exchange_rate. balance in whole ETH = coin_balance / 1000000000000000000 (e.g. coin_balance
-    5972408052636643746 = 5.972408052636643746 ETH). Never report wei as the balance. token_symbol is ETH, chain
-    is Ethereum.
+  description: Ethereum balance of one address. Call with module=account, action=balance, address set to the 0x address exactly
+    as given, tag=latest. Returns {status:1, message:OK, result:<wei as string>}, e.g. result 5974594554434635565 = 5.974594554434635565
+    ETH. balance is result divided by 1000000000000000000, whole ETH, never wei. token_symbol is ETH, chain is Ethereum, address
+    is the address asked about.
   intents:
   - WALLET_BALANCE_CHECK_GENERAL
   params:
-    path:
+    query:
       required:
+      - name: module
+        type: string
+        intents:
+        - '*'
+        description: Always account.
+      - name: action
+        type: string
+        intents:
+        - '*'
+        description: Always balance.
       - name: address
         type: string
         intents:
         - '*'
         description: Ethereum 0x address, 42 characters, exactly as given.
+      - name: tag
+        type: string
+        intents:
+        - '*'
+        description: Always latest.
 intent_mapping:
   WALLET_BALANCE_CHECK_GENERAL:
-    endpoint: /api/v2/addresses
+    endpoint: /balance
     input:
+      module:
+        from: const
+        value: account
+      action:
+        from: const
+        value: balance
       address:
         from: address
         how: 0x Ethereum address exactly as given. Chain is Ethereum mainnet.
+      tag:
+        from: const
+        value: latest
     output:
       address:
-        path: hash
+        path: result
+        how: The address asked about, exactly as given.
       chain:
-        path: hash
+        path: result
         how: Always the word Ethereum.
       balance:
-        path: coin_balance
-        how: Wei divided by 1000000000000000000, whole ETH.
+        path: result
+        how: result wei divided by 1000000000000000000, whole ETH. Never report wei.
       token_symbol:
-        path: hash
+        path: result
         how: Always ETH.
 input_schema:
   type: object
+  required:
+  - address
   properties:
     address:
-      type: string
-    hash:
       type: string
 output_schema:
   type: object
   properties:
-    coin_balance:
+    result:
       type: string
-      description: Wei.
-    block_number:
-      type: integer
-    value:
+      description: Balance in wei.
+    status:
       type: string
-      description: Wei.
 semantics:
   supported_intents:
   - WALLET_BALANCE_CHECK_GENERAL

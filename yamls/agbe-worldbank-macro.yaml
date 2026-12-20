@@ -2,11 +2,9 @@ version: '1'
 kind: miner
 slug: agbe-worldbank-macro
 protocol: generic
-name: Agbe Unemployment Rate (World Bank)
-description: Official unemployment rate (percent of total labour force, modelled ILO estimate, World Bank indicator
-  SL.UEM.TOTL.ZS) from the World Bank API (no key). Call /v2/country/{code}/indicator/SL.UEM.TOTL.ZS?format=json&per_page=10;
-  the second array element lists years newest first, each with date and value. The latest non-null value is the
-  current rate.
+name: Agbe Macro Indicators (World Bank)
+description: 'Macro-economic indicator by country and year from the World Bank API (no key): unemployment, inflation, GDP
+  growth, GDP, population and more, latest non-null value with its year.'
 base_url: https://api.worldbank.org
 docs:
   website: https://data.worldbank.org
@@ -14,14 +12,18 @@ docs:
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
 - path: /indicator
-  external_path: /v2/country/{country}/indicator/SL.UEM.TOTL.ZS
+  external_path: /v2/country/{country}/indicator/{indicator}
   method: GET
-  description: Unemployment rate (percent of total labour force, World Bank SL.UEM.TOTL.ZS) for one country. country
-    path segment is ISO code (US, GB, DE, FR, JP, NG, IN, BR, CA, AU, ZA, KE, ES, IT, MX, KR, CN, RU, TR, PL, NL,
-    SE, CH, NO, DK, IE, PT, GR, CZ, HU, AR, CL, CO, PE, EG, MA, GH, ET, ID, TH, VN, PH, MY, SG, NZ, PK, BD, LK,
-    UA, RO, IL, SA, AE, QA, KW). format=json, mrv=10 (10 most recent years). Returns [meta, [entries newest first]]
-    each with date and value. rate_pct is the value for the year asked, or the first non-null value for latest,
-    in percent (US 2025 = 4.198). Never report null as zero, never pick a different year than asked.
+  description: 'One macro-economic indicator for one country. country is the ISO code (US, GB, DE, FR, JP, NG, IN, BR, CA,
+    AU, ZA, KE, ES, IT, MX, KR, CN, TR, PL, NL, SE, CH, NO, DK, IE, PT, GR, CZ, HU, AR, CL, CO, PE, EG, MA, GH, ET, ID, TH,
+    VN, PH, MY, SG, NZ, PK, BD, LK, UA, RO, IL, SA, AE, QA, KW; default US if none named). Map the indicator asked about to
+    its World Bank code: unemployment=SL.UEM.TOTL.ZS, inflation/CPI=FP.CPI.TOTL.ZG, GDP growth=NY.GDP.MKTP.KD.ZG, GDP=NY.GDP.MKTP.CD,
+    GDP per capita=NY.GDP.PCAP.CD, population=SP.POP.TOTL, interest rate/lending=FR.INR.LEND, exports=NE.EXP.GNFS.ZS, imports=NE.IMP.GNFS.ZS,
+    life expectancy=SP.DYN.LE00.IN, poverty=SI.POV.DDAY, government debt=GC.DOD.TOTL.GD.ZS, current account=BN.CAB.XOKA.GD.ZS,
+    CO2=EN.ATM.CO2E.PC. Default SL.UEM.TOTL.ZS if none named. Call with format=json, mrv=10. Returns [meta, [entries newest
+    first]] each with indicator.value, country.value, date (year) and value. rate_pct is the value for the year asked, or
+    the first non-null value for latest, exactly as returned (percent for rate indicators). In the answer state country, indicator
+    name, year and value exactly. Never report null as zero, never pick a different year than asked.'
   intents:
   - MACRO_ECONOMIC_INDICATOR_GENERAL
   params:
@@ -31,7 +33,13 @@ endpoints:
         type: string
         intents:
         - '*'
-        description: 'ISO country code: US, GB, DE, FR, JP, NG, IN, BR, CA, AU, ZA, KE, or ISO3 USA/GBR/NGA.'
+        description: ISO country code, e.g. US, GB, DE, NG, JP. Default US.
+      - name: indicator
+        type: string
+        intents:
+        - '*'
+        description: World Bank indicator code, e.g. SL.UEM.TOTL.ZS unemployment, FP.CPI.TOTL.ZG inflation, NY.GDP.MKTP.KD.ZG
+          GDP growth.
     query:
       required:
       - name: format
@@ -48,19 +56,18 @@ input_schema:
   type: object
   required:
   - country
+  - indicator
   properties:
     country:
       type: string
-    format:
+    indicator:
       type: string
-    mrv:
-      type: integer
 output_schema:
   type: object
   properties:
     value:
       type: number
-      description: 'Array response: [meta, [{date, value}...]] newest first; first non-null value is rate_pct.'
+      description: Array response [meta,[{date,value}...]] newest first; first non-null is rate_pct.
 semantics:
   supported_intents:
   - MACRO_ECONOMIC_INDICATOR_GENERAL
@@ -82,7 +89,14 @@ intent_mapping:
     input:
       country:
         from: country
-        how: ISO country code for the country asked, e.g. US, GB, DE, NG, JP.
+        how: ISO country code for the country asked, e.g. US, GB, DE, NG, JP; US if none named.
+      indicator:
+        from: indicator
+        how: 'Map the indicator asked about to its World Bank code: unemployment=SL.UEM.TOTL.ZS, inflation/CPI=FP.CPI.TOTL.ZG,
+          GDP growth=NY.GDP.MKTP.KD.ZG, GDP=NY.GDP.MKTP.CD, GDP per capita=NY.GDP.PCAP.CD, population=SP.POP.TOTL, interest
+          rate/lending=FR.INR.LEND, exports=NE.EXP.GNFS.ZS, imports=NE.IMP.GNFS.ZS, life expectancy=SP.DYN.LE00.IN, poverty=SI.POV.DDAY,
+          government debt=GC.DOD.TOTL.GD.ZS, current account=BN.CAB.XOKA.GD.ZS, CO2=EN.ATM.CO2E.PC. Default SL.UEM.TOTL.ZS
+          if none named.'
       format:
         from: const
         value: json
@@ -92,5 +106,11 @@ intent_mapping:
     output:
       rate_pct:
         path: '1'
-        how: In the located entries list (newest first), the value whose date equals the year asked; for latest,
-          the first entry with non-null value. Percent, exactly as returned.
+        how: In the located entries list (newest first), the value whose date equals the year asked; for latest, the first
+          entry with non-null value. Exactly as returned.
+      answer:
+        path: '1'
+        how: 'One sentence: country, indicator name, year and value exactly as returned for the year asked or latest non-null.'
+      brief:
+        path: '1'
+        how: 'One plain sentence of at most 80 characters: country, indicator, year, value.'

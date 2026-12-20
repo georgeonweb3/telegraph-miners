@@ -2,68 +2,108 @@ version: '1'
 kind: miner
 slug: agbe-cpi-bls
 protocol: generic
-name: Agbe US CPI Inflation (BLS)
-description: Official US Consumer Price Index (CPI-U, all items) latest value from the Bureau of Labor Statistics
-  public API (no key).
-base_url: https://api.bls.gov
+name: Agbe Macro Indicators (World Bank)
+description: 'Macro-economic indicator by country and year from the World Bank API (no key): unemployment, inflation, GDP
+  growth, GDP, population and more, latest non-null value with its year.'
+base_url: https://api.worldbank.org
 docs:
-  website: https://www.bls.gov
-  documentation: https://www.bls.gov/developers/
+  website: https://data.worldbank.org
+  documentation: https://datahelpdesk.worldbank.org/knowledgebase/articles/889392
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /publicAPI/v2/timeseries/data/CUUR0000SA0
-  external_path: /publicAPI/v2/timeseries/data/CUUR0000SA0
+- path: /indicator
+  external_path: /v2/country/{country}/indicator/{indicator}
   method: GET
-  description: Latest US CPI-U all-items index value (series CUUR0000SA0, 1982-84=100, not seasonally adjusted).
-    Call with latest=true. Returns Results.series[0].data[0] with year, periodName, period and value (index level,
-    e.g. 336.040). Answer with the period and index value exactly as returned. This endpoint returns the index level
-    only; do not compute or invent a year-on-year inflation percentage from it.
+  description: 'One macro-economic indicator for one country. country is the ISO code (US, GB, DE, FR, JP, NG, IN, BR, CA,
+    AU, ZA, KE, ES, IT, MX, KR, CN, TR, PL, NL, SE, CH, NO, DK, IE, PT, GR, CZ, HU, AR, CL, CO, PE, EG, MA, GH, ET, ID, TH,
+    VN, PH, MY, SG, NZ, PK, BD, LK, UA, RO, IL, SA, AE, QA, KW; default US if none named). Map the indicator asked about to
+    its World Bank code: unemployment=SL.UEM.TOTL.ZS, inflation/CPI=FP.CPI.TOTL.ZG, GDP growth=NY.GDP.MKTP.KD.ZG, GDP=NY.GDP.MKTP.CD,
+    GDP per capita=NY.GDP.PCAP.CD, population=SP.POP.TOTL, interest rate/lending=FR.INR.LEND, exports=NE.EXP.GNFS.ZS, imports=NE.IMP.GNFS.ZS,
+    life expectancy=SP.DYN.LE00.IN, poverty=SI.POV.DDAY, government debt=GC.DOD.TOTL.GD.ZS, current account=BN.CAB.XOKA.GD.ZS,
+    CO2=EN.ATM.CO2E.PC. Default FP.CPI.TOTL.ZG if none named. Call with format=json, mrv=10. Returns [meta, [entries newest
+    first]] each with indicator.value, country.value, date (year) and value. rate_pct is the value for the year asked, or
+    the first non-null value for latest, exactly as returned (percent for rate indicators). In the answer state country, indicator
+    name, year and value exactly. Never report null as zero, never pick a different year than asked.'
   intents:
   - MACRO_ECONOMIC_INDICATOR_GENERAL
   params:
-    query:
+    path:
       required:
-      - name: latest
+      - name: country
         type: string
         intents:
         - '*'
-        description: Always true.
+        description: ISO country code, e.g. US, GB, DE, NG, JP. Default US.
+      - name: indicator
+        type: string
+        intents:
+        - '*'
+        description: World Bank indicator code, e.g. SL.UEM.TOTL.ZS unemployment, FP.CPI.TOTL.ZG inflation, NY.GDP.MKTP.KD.ZG
+          GDP growth.
+    query:
+      required:
+      - name: format
+        type: string
+        intents:
+        - '*'
+        description: Always exactly json.
+      - name: mrv
+        type: integer
+        intents:
+        - '*'
+        description: Always 10.
 intent_mapping:
   MACRO_ECONOMIC_INDICATOR_GENERAL:
-    endpoint: /publicAPI/v2/timeseries/data/CUUR0000SA0
+    endpoint: /indicator
     input:
-      latest:
+      country:
+        from: country
+        how: ISO country code for the country asked, e.g. US, GB, DE, NG, JP; US if none named.
+      indicator:
+        from: indicator
+        how: 'Map the indicator asked about to its World Bank code: unemployment=SL.UEM.TOTL.ZS, inflation/CPI=FP.CPI.TOTL.ZG,
+          GDP growth=NY.GDP.MKTP.KD.ZG, GDP=NY.GDP.MKTP.CD, GDP per capita=NY.GDP.PCAP.CD, population=SP.POP.TOTL, interest
+          rate/lending=FR.INR.LEND, exports=NE.EXP.GNFS.ZS, imports=NE.IMP.GNFS.ZS, life expectancy=SP.DYN.LE00.IN, poverty=SI.POV.DDAY,
+          government debt=GC.DOD.TOTL.GD.ZS, current account=BN.CAB.XOKA.GD.ZS, CO2=EN.ATM.CO2E.PC. Default FP.CPI.TOTL.ZG
+          if none named.'
+      format:
         from: const
-        value: 'true'
+        value: json
+      mrv:
+        from: const
+        value: 10
     output:
+      rate_pct:
+        path: '1'
+        how: In the located entries list (newest first), the value whose date equals the year asked; for latest, the first
+          entry with non-null value. Exactly as returned.
       answer:
-        path: Results.series
-        how: State series CUUR0000SA0, latest periodName and year, and the index value exactly as returned.
-      source_count:
-        path: Results.series
-        how: Number of source records returned for the answer.
-      sources:
-        path: Results.series
-        how: Cite https://www.bls.gov/cpi/ as the source URL.
+        path: '1'
+        how: 'One sentence: country, indicator name, year and value exactly as returned for the year asked or latest non-null.'
       brief:
-        path: Results.series.0.data.0.value
-        how: 'One plain sentence of at most 80 characters: latest US CPI-U index value and period.'
+        path: '1'
+        how: 'One plain sentence of at most 80 characters: country, indicator, year, value.'
 input_schema:
   type: object
   required:
-  - latest
+  - country
+  - indicator
   properties:
-    latest:
+    country:
+      type: string
+    indicator:
       type: string
 output_schema:
   type: object
   properties:
-    answer:
-      type: string
-      description: State series CUUR0000SA0, latest periodName and year, and the index value exactly as returned.
+    value:
+      type: number
+      description: Array response [meta,[{date,value}...]] newest first; first non-null is rate_pct.
 semantics:
   supported_intents:
   - MACRO_ECONOMIC_INDICATOR_GENERAL
+  signal_mapping:
+    label_field: value
 limitations:
 - code: RATE_LIMIT
   message: Keep under 1 request(s) per second to this free public API.

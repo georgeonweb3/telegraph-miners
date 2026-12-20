@@ -3,9 +3,9 @@ kind: miner
 slug: agbe-europepmc
 protocol: generic
 name: Agbe Academic Search (Europe PMC)
-description: Scholarly literature search from Europe PMC (no key, 40M+ life-science and biomedical records). Call
-  /search with query keywords, format=json, pageSize=3, resultType=lite; returns hitCount and resultList.result[]
-  with title, doi, pubYear and authorString, verbatim bibliographic records.
+description: Scholarly literature search from Europe PMC (no key, 40M+ life-science and biomedical records). Call /search
+  with query keywords, format=json, pageSize=5, resultType=lite; returns hitCount and resultList.result[] with title, doi,
+  pubYear and authorString, verbatim bibliographic records.
 base_url: https://www.ebi.ac.uk
 docs:
   website: https://europepmc.org
@@ -15,10 +15,10 @@ endpoints:
 - path: /search
   external_path: /europepmc/webservices/rest/search
   method: GET
-  description: Search scholarly papers. query is topic keywords (e.g. CRISPR gene editing, Alzheimer biomarkers,
-    quantum biology), format=json, pageSize=3, resultType=lite. Returns hitCount (total matching papers) and resultList.result,
-    top papers in relevance order, each with title, doi, pubYear, authorString. Answer naming the returned papers
-    with DOIs and years. Never invent a title or DOI.
+  description: Search scholarly papers. query is topic keywords (e.g. CRISPR gene editing, Alzheimer biomarkers, quantum biology),
+    format=json, pageSize=5, resultType=lite. Returns hitCount (total matching papers) and resultList.result, top papers in
+    relevance order, each with title, doi, pubYear, authorString. Answer naming the returned papers with DOIs and years. Never
+    invent a title or DOI.
   intents:
   - ACADEMIC_SEARCH_GENERAL
   params:
@@ -38,7 +38,7 @@ endpoints:
         type: integer
         intents:
         - '*'
-        description: Always 3.
+        description: Always 5.
       - name: resultType
         type: string
         intents:
@@ -56,15 +56,15 @@ intent_mapping:
         value: json
       pageSize:
         from: const
-        value: 3
+        value: 5
       resultType:
         from: const
         value: lite
     output:
       answer:
         path: resultList.result
-        how: Written answer naming each returned paper by title, DOI and pubYear, plus the hitCount total. Only
-          papers in the located result list.
+        how: Written answer naming each returned paper by title, DOI and pubYear, plus the hitCount total. Only papers in
+          the located result list.
       paper_titles:
         path: resultList.result
         how: Title of each result, relevance order, verbatim.

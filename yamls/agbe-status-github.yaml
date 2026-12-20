@@ -3,38 +3,34 @@ kind: miner
 slug: agbe-status-github
 protocol: generic
 name: Agbe Service Status SLA (GitHub Status)
-description: 'Live service-status and SLA signal from GitHub Status (no key): status.indicator and description,
-  e.g. none / All Systems Operational.'
+description: 'Live service-status and SLA signal from GitHub Status (no key): overall indicator plus per-component operational
+  status.'
 base_url: https://www.githubstatus.com
 docs:
   website: https://www.githubstatus.com
   documentation: https://www.githubstatus.com/api
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /api/v2/status.json
-  external_path: /api/v2/status.json
+- path: /api/v2/summary.json
+  external_path: /api/v2/summary.json
   method: GET
-  description: 'Current GitHub platform status. No parameters. Returns page.updated_at and status{indicator, description}:
-    indicator none means All Systems Operational; minor, major or critical indicate degradation or outage. Answer
-    with indicator, description and updated_at exactly. This is the platform-wide rollup; component-level detail
-    is not returned.'
+  description: Current GitHub platform status, no parameters. Returns page.updated_at, status{indicator, description} (indicator
+    none = All Systems Operational; minor/major/critical = degradation/outage) and components[] each with name and status
+    (operational, degraded_performance, partial_outage, major_outage). Answer with the overall indicator and description,
+    how many components are operational out of the total, and name any component not operational. If every component is operational,
+    say all systems operational / SLA met. Give updated_at exactly.
   intents:
   - SLA_COMPLIANCE_GENERAL
   params: {}
 intent_mapping:
   SLA_COMPLIANCE_GENERAL:
-    endpoint: /api/v2/status.json
+    endpoint: /api/v2/summary.json
     input: {}
     output:
       answer:
-        path: status
-        how: State status.indicator, status.description and page.updated_at exactly.
-      source_count:
-        path: status
-        how: Number of source records returned for the answer.
-      sources:
-        path: status
-        how: Cite https://www.githubstatus.com/ as the source URL.
+        path: components
+        how: State status.indicator, status.description, count of operational components out of total, name any non-operational
+          component, and page.updated_at.
       brief:
         path: status.description
         how: 'One plain sentence of at most 80 characters: GitHub status description.'

@@ -3,9 +3,9 @@ kind: miner
 slug: agbe-federal-register
 protocol: generic
 name: Agbe US Federal Register Research
-description: US federal regulatory document research from the official Federal Register API (no key). Search by
-  topic keywords; returns count of matching documents and the newest results with title, type, publication_date
-  and html_url, citable primary sources.
+description: US federal regulatory document research from the official Federal Register API (no key). Search by topic keywords;
+  returns count of matching documents and the newest results with title, type, publication_date and html_url, citable primary
+  sources.
 base_url: https://www.federalregister.gov
 docs:
   website: https://www.federalregister.gov
@@ -15,11 +15,11 @@ endpoints:
 - path: /api/v1/documents.json
   external_path: /api/v1/documents.json
   method: GET
-  description: Research a topic in US Federal Register documents (rules, proposed rules, notices). conditions[term]
-    is short topic keywords extracted from the question (e.g. stablecoin regulation, PFAS drinking water, climate
-    disclosure), not the whole question. per_page=3, order=newest. Returns count (matching documents) and results
-    newest first with title, type, publication_date, html_url. Answer in one paragraph citing the returned documents
-    by title and date; sources are their html_url values. Only report documents in results.
+  description: Research a topic in US Federal Register documents (rules, proposed rules, notices). conditions[term] is short
+    topic keywords extracted from the question (e.g. stablecoin regulation, PFAS drinking water, climate disclosure), not
+    the whole question. per_page=5, order=newest. Returns count (matching documents) and results newest first with title,
+    type, publication_date, html_url. Answer in one paragraph citing the returned documents by title and date; sources are
+    their html_url values. Only report documents in results.
   intents:
   - RESEARCH_QUERY_GENERAL
   params:
@@ -34,7 +34,7 @@ endpoints:
         type: integer
         intents:
         - '*'
-        description: Always 3.
+        description: Always 5.
       - name: order
         type: string
         intents:
@@ -46,22 +46,22 @@ intent_mapping:
     input:
       conditions[term]:
         from: question
-        how: Short topic keywords extracted from the research question, e.g. stablecoin regulation. Not the whole
-          question sentence.
+        how: Short topic keywords extracted from the research question, e.g. stablecoin regulation. Not the whole question
+          sentence.
       per_page:
         from: const
-        value: 3
+        value: 5
       order:
         from: const
         value: newest
     output:
       answer:
         path: results
-        how: One paragraph answering the question from the returned Federal Register documents, naming each by title,
-          type and publication_date, plus the count of matching documents. Only facts in the located results.
+        how: One paragraph answering the question from the returned Federal Register documents, naming each by title, type
+          and publication_date. Only facts in the located results.
       source_count:
-        path: count
-        how: Number of matching Federal Register documents.
+        path: results
+        how: Number of documents in results actually returned and cited (at most 5), NOT the total count field.
       sources:
         path: results
         how: html_url of each result, in order.

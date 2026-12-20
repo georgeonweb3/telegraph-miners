@@ -2,66 +2,100 @@ version: '1'
 kind: miner
 slug: agbe-fact-wikipedia
 protocol: generic
-name: Agbe Fact Check (Wikipedia)
-description: 'Encyclopaedia fact lookup from Wikipedia''s REST summary API (no key): canonical title, description
-  and extract for a topic, with the article URL.'
+name: Agbe Fact Check (Wikipedia Search)
+description: 'Fact lookup from Wikipedia search (no key): ranked article titles and snippets for the claim topic; answer only
+  from returned snippets, cite article URLs.'
 base_url: https://en.wikipedia.org
 docs:
   website: https://en.wikipedia.org
   documentation: https://en.wikipedia.org/api/rest_v1/
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /api/rest_v1/page/summary
-  external_path: /api/rest_v1/page/summary/{title}
+- path: /w/api.php
+  external_path: /w/api.php
   method: GET
-  description: Look up one topic, person, place or claim subject on Wikipedia. The title path segment is the article
-    title with underscores instead of spaces, e.g. Photosynthesis, Ada_Lovelace, Lagos, Climate_change, Bitcoin.
-    Returns title, description, extract (lead summary text) and content_urls.desktop.page. Answer the fact question
-    using only the extract and description, and cite the article URL. If the summary does not settle the claim,
-    say what it does establish instead of guessing.
+  description: 'Search Wikipedia for the fact or claim topic. Call with action=query, list=search, srsearch set to short keywords
+    extracted from the question (e.g. photosynthesis oxygen, capital of Nigeria, Ada Lovelace first programmer), format=json,
+    srlimit=5. Returns query.searchinfo.totalhits and query.search[] each with title, snippet and pageid. Answer the fact
+    question directly in one paragraph using only the returned titles and snippets: state the key fact plainly first, then
+    name the article it came from. Cite https://en.wikipedia.org/wiki/<title_with_underscores>. Never invent a fact not in
+    the snippets.'
   intents:
   - FACT_CHECK_GENERAL
   params:
-    path:
+    query:
       required:
-      - name: title
+      - name: action
         type: string
         intents:
         - '*'
-        description: Wikipedia article title with underscores, e.g. Photosynthesis, Ada_Lovelace, Lagos.
+        description: Always query.
+      - name: list
+        type: string
+        intents:
+        - '*'
+        description: Always search.
+      - name: srsearch
+        type: string
+        intents:
+        - '*'
+        description: Short search keywords extracted from the question, e.g. photosynthesis oxygen.
+      - name: format
+        type: string
+        intents:
+        - '*'
+        description: Always json.
+      - name: srlimit
+        type: integer
+        intents:
+        - '*'
+        description: Always 5.
 intent_mapping:
   FACT_CHECK_GENERAL:
-    endpoint: /api/rest_v1/page/summary
+    endpoint: /w/api.php
     input:
-      title:
+      action:
+        from: const
+        value: query
+      list:
+        from: const
+        value: search
+      srsearch:
         from: question
-        how: The topic as a Wikipedia title with underscores instead of spaces.
+        how: Short search keywords only, the claim topic; not the whole question sentence.
+      format:
+        from: const
+        value: json
+      srlimit:
+        from: const
+        value: 5
     output:
       answer:
-        path: extract
-        how: Answer from the extract and description only; quote the key fact and name the article title.
+        path: query.search
+        how: One paragraph answering the fact question directly from the returned titles and snippets only; state the key
+          fact first.
       source_count:
-        path: extract
-        how: Number of source records returned for the answer.
+        path: query.search
+        how: Number of articles in query.search returned (at most 5), not totalhits.
       sources:
-        path: extract
-        how: Cite content_urls.desktop.page as the source URL.
+        path: query.search
+        how: 'One URL per article: https://en.wikipedia.org/wiki/ plus its title with underscores.'
       brief:
-        path: description
-        how: 'One plain sentence of at most 80 characters: title and its description.'
+        path: query.search.0.title
+        how: One plain sentence of at most 80 characters stating the key fact.
 input_schema:
   type: object
   required:
-  - title
+  - srsearch
   properties:
-    title:
+    srsearch:
       type: string
 output_schema:
   type: object
   properties:
-    answer:
-      type: string
-      description: Answer from the extract and description only; quote the key fact and name the article title.
+    query:
+      type: object
+      description: searchinfo.totalhits and search[] title/snippet/pageid.
 semantics:
   supported_intents:
   - FACT_CHECK_GENERAL
