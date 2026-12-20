@@ -1,0 +1,76 @@
+version: '1'
+kind: miner
+slug: agbe-doi-crossref
+protocol: generic
+name: Agbe DOI Document Verify (Crossref)
+description: 'Scholarly document authenticity verification by DOI from Crossref (no key): title, authors, publisher,
+  published date and type for a DOI.'
+base_url: https://api.crossref.org
+docs:
+  website: https://www.crossref.org
+  documentation: https://api.crossref.org/swagger-ui/index.html
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /works
+  external_path: /works/{doi}
+  method: GET
+  description: Verify a scholarly document by its DOI. The doi path segment is the full DOI, e.g. 10.1038/nature12373
+    (keep the slash). Returns message{title[], author[] with given/family, publisher, published date-parts, type,
+    DOI, URL}. Answer with title, first authors, publisher, publication year and type exactly as returned, citing
+    message.URL. A 404 means the DOI is not registered with Crossref; say that instead of guessing.
+  intents:
+  - DOCUMENT_AUTHENTICITY_GENERAL
+  params:
+    path:
+      required:
+      - name: doi
+        type: string
+        intents:
+        - '*'
+        description: Full DOI with slash, e.g. 10.1038/nature12373.
+intent_mapping:
+  DOCUMENT_AUTHENTICITY_GENERAL:
+    endpoint: /works
+    input:
+      doi:
+        from: question
+        how: DOI exactly as given, keep the slash, strip any https://doi.org/ prefix.
+    output:
+      answer:
+        path: message.title
+        how: State title, authors, publisher, publication year and type exactly as returned.
+      source_count:
+        path: message.title
+        how: Number of source records returned for the answer.
+      sources:
+        path: message.title
+        how: Cite message.URL as the source URL.
+      brief:
+        path: message.publisher
+        how: 'One plain sentence of at most 80 characters: document title and publisher.'
+input_schema:
+  type: object
+  required:
+  - doi
+  properties:
+    doi:
+      type: string
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: State title, authors, publisher, publication year and type exactly as returned.
+semantics:
+  supported_intents:
+  - DOCUMENT_AUTHENTICITY_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 2 request(s) per second to this free public API.
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 86400
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

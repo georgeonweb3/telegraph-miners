@@ -1,0 +1,126 @@
+version: '1'
+kind: miner
+slug: agbe-forecast-openmeteo
+protocol: generic
+name: Agbe Weather Forecast (Open-Meteo)
+description: 'Three-day daily weather forecast from Open-Meteo (no key): daily temperature max/min in Celsius and
+  precipitation probability per date.'
+base_url: https://api.open-meteo.com
+docs:
+  website: https://open-meteo.com
+  documentation: https://open-meteo.com/en/docs
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /v1/forecast
+  external_path: /v1/forecast
+  method: GET
+  description: Daily weather forecast for one place. Call with latitude and longitude decimal degrees (London 51.51,-0.13;
+    Lagos 6.52,3.37; New York 40.71,-74.01; Tokyo 35.68,139.69; Karachi 24.86,67.00; Paris 48.85,2.35; Dubai 25.20,55.27;
+    Nairobi -1.29,36.82; Accra 5.60,-0.19; Johannesburg -26.20,28.05), daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,
+    forecast_days=3, timezone=auto. Returns daily.time[], daily.temperature_2m_max[], daily.temperature_2m_min[]
+    in degrees Celsius and daily.precipitation_probability_max[] in percent, aligned by index. Report each date
+    with its max, min and rain probability exactly as returned.
+  intents:
+  - WEATHER_FORECAST_GENERAL
+  params:
+    query:
+      required:
+      - name: latitude
+        type: number
+        intents:
+        - '*'
+        description: Latitude decimal degrees, e.g. 51.51 for London, 6.52 for Lagos.
+      - name: longitude
+        type: number
+        intents:
+        - '*'
+        description: Longitude decimal degrees, e.g. -0.13 for London, 3.37 for Lagos.
+      - name: daily
+        type: string
+        intents:
+        - '*'
+        description: Always temperature_2m_max,temperature_2m_min,precipitation_probability_max.
+      - name: forecast_days
+        type: integer
+        intents:
+        - '*'
+        description: Always 3.
+      - name: timezone
+        type: string
+        intents:
+        - '*'
+        description: Always auto.
+intent_mapping:
+  WEATHER_FORECAST_GENERAL:
+    endpoint: /v1/forecast
+    input:
+      latitude:
+        from: question
+        how: 'Latitude of the named place: London 51.51, Lagos 6.52, New York 40.71, Tokyo 35.68, Karachi 24.86,
+          Paris 48.85, Dubai 25.20, Nairobi -1.29, Accra 5.60, Johannesburg -26.20; otherwise best-known latitude.'
+      longitude:
+        from: question
+        how: 'Longitude of the named place: London -0.13, Lagos 3.37, New York -74.01, Tokyo 139.69, Karachi 67.00,
+          Paris 2.35, Dubai 55.27, Nairobi 36.82, Accra -0.19, Johannesburg 28.05; otherwise best-known longitude.'
+      daily:
+        from: const
+        value: temperature_2m_max,temperature_2m_min,precipitation_probability_max
+      forecast_days:
+        from: const
+        value: 3
+      timezone:
+        from: const
+        value: auto
+    output:
+      answer:
+        path: daily
+        how: For each daily.time date give temperature_2m_max, temperature_2m_min (Celsius) and precipitation_probability_max
+          percent, aligned by index.
+      source_count:
+        path: daily
+        how: Number of source records returned for the answer.
+      sources:
+        path: daily
+        how: Cite https://open-meteo.com/ as the source URL.
+      brief:
+        path: timezone
+        how: One plain sentence of at most 80 characters summarising the 3-day forecast range.
+input_schema:
+  type: object
+  required:
+  - latitude
+  - longitude
+  - daily
+  - forecast_days
+  - timezone
+  properties:
+    latitude:
+      type: number
+    longitude:
+      type: number
+    daily:
+      type: string
+    forecast_days:
+      type: integer
+    timezone:
+      type: string
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: For each daily.time date give temperature_2m_max, temperature_2m_min (Celsius) and precipitation_probability_max
+        percent, aligned by index.
+semantics:
+  supported_intents:
+  - WEATHER_FORECAST_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 2 request(s) per second to this free public API.
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 3600
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

@@ -1,0 +1,82 @@
+version: '1'
+kind: miner
+slug: agbe-tube-tfl
+protocol: generic
+name: Agbe London Tube Status (TfL)
+description: 'Live London Underground line status and disruptions from Transport for London''s public API (no key):
+  lineStatuses statusSeverityDescription per line.'
+base_url: https://api.tfl.gov.uk
+docs:
+  website: https://tfl.gov.uk
+  documentation: https://api.tfl.gov.uk/
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /Line/Status
+  external_path: /Line/{line}/Status
+  method: GET
+  description: 'Current service status of one London Underground line. The line path segment is the lower-case line
+    id: bakerloo, central, circle, district, hammersmith-city, jubilee, metropolitan, northern, piccadilly, victoria,
+    waterloo-city, elizabeth, dlr, overground, tram. Returns an array with one line object: name, disruptions[],
+    lineStatuses[] each with statusSeverityDescription (e.g. Good Service, Minor Delays, Severe Delays, Part Suspended)
+    and reason. Answer with the line name, each statusSeverityDescription and any disruption reason verbatim. Good
+    Service with empty disruptions means no disruption.'
+  intents:
+  - TRAVEL_DISRUPTION_GENERAL
+  params:
+    path:
+      required:
+      - name: line
+        type: string
+        intents:
+        - '*'
+        description: Lower-case TfL line id, e.g. victoria, northern, central, jubilee, elizabeth, dlr.
+intent_mapping:
+  TRAVEL_DISRUPTION_GENERAL:
+    endpoint: /Line/Status
+    input:
+      line:
+        from: question
+        how: 'Map the named London line to its lower-case id: Victoria=victoria, Northern=northern, Central=central,
+          Jubilee=jubilee, Elizabeth line=elizabeth, DLR=dlr, Piccadilly=piccadilly, District=district, Circle=circle,
+          Bakerloo=bakerloo, Metropolitan=metropolitan, Hammersmith & City=hammersmith-city, Waterloo & City=waterloo-city,
+          Overground=overground, Tram=tram.'
+    output:
+      answer:
+        path: 0.lineStatuses
+        how: State the line name and each statusSeverityDescription with its reason; Good Service means no disruption.
+      source_count:
+        path: 0.lineStatuses
+        how: Number of source records returned for the answer.
+      sources:
+        path: 0.lineStatuses
+        how: Cite https://tfl.gov.uk/tube-dlr-overground/status/ as the source URL.
+      brief:
+        path: 0.name
+        how: 'One plain sentence of at most 80 characters: line name and its service status.'
+input_schema:
+  type: object
+  required:
+  - line
+  properties:
+    line:
+      type: string
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: State the line name and each statusSeverityDescription with its reason; Good Service means no
+        disruption.
+semantics:
+  supported_intents:
+  - TRAVEL_DISRUPTION_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 2 request(s) per second to this free public API.
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 300
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

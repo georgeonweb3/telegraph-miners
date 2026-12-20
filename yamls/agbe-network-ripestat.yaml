@@ -1,0 +1,76 @@
+version: '1'
+kind: miner
+slug: agbe-network-ripestat
+protocol: generic
+name: Agbe Network Telemetry (RIPEstat)
+description: 'Internet routing telemetry from RIPEstat (no key): announcing ASN and prefix for an IP address or
+  prefix, from global BGP data.'
+base_url: https://stat.ripe.net
+docs:
+  website: https://stat.ripe.net
+  documentation: https://stat.ripe.net/docs/data_api
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /data/network-info/data.json
+  external_path: /data/network-info/data.json
+  method: GET
+  description: Which network announces an IP address. Call with resource set to the bare IP address or prefix, e.g.
+    8.8.8.8. Returns data{asns[] announcing AS numbers, prefix announced prefix}. Answer with the announcing ASN(s)
+    and prefix exactly as returned. This is BGP routing data, not geolocation or ownership registration; say so
+    if asked beyond routing.
+  intents:
+  - DATACENTER_TELEMETRY_VERIFY_GENERAL
+  params:
+    query:
+      required:
+      - name: resource
+        type: string
+        intents:
+        - '*'
+        description: Bare IP address or prefix, e.g. 8.8.8.8.
+intent_mapping:
+  DATACENTER_TELEMETRY_VERIFY_GENERAL:
+    endpoint: /data/network-info/data.json
+    input:
+      resource:
+        from: question
+        how: IP address or prefix exactly as given.
+    output:
+      answer:
+        path: data
+        how: State announcing asns and prefix exactly; note this is BGP routing data.
+      source_count:
+        path: data
+        how: Number of source records returned for the answer.
+      sources:
+        path: data
+        how: Cite https://stat.ripe.net/ as the source URL.
+      brief:
+        path: data.prefix
+        how: 'One plain sentence of at most 80 characters: announcing ASN and prefix.'
+input_schema:
+  type: object
+  required:
+  - resource
+  properties:
+    resource:
+      type: string
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: State announcing asns and prefix exactly; note this is BGP routing data.
+semantics:
+  supported_intents:
+  - DATACENTER_TELEMETRY_VERIFY_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 2 request(s) per second to this free public API.
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 3600
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

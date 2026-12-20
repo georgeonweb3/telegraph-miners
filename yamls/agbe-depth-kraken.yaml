@@ -1,0 +1,89 @@
+version: '1'
+kind: miner
+slug: agbe-depth-kraken
+protocol: generic
+name: Agbe Order Book Depth (Kraken)
+description: 'Live Kraken order-book depth (no key): top 5 bids and asks with price and volume for a USD crypto
+  pair.'
+base_url: https://api.kraken.com
+docs:
+  website: https://www.kraken.com
+  documentation: https://docs.kraken.com/api/docs/rest-api/get-order-book
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /0/public/Depth
+  external_path: /0/public/Depth
+  method: GET
+  description: 'Top-of-book liquidity depth on Kraken. Call with pair set exactly: BTC -> XBTUSD, ETH -> ETHUSD,
+    SOL -> SOLUSD, XRP -> XRPUSD, and count=5. Returns result with one pair key (XXBTZUSD for Bitcoin) containing
+    asks[] and bids[], each entry [price, volume, timestamp] as strings. Answer with best bid, best ask, the spread,
+    and total volume across the 5 bids and 5 asks. Coerce strings to numbers; never invent a level not returned.'
+  intents:
+  - LIQUIDITY_DEPTH_VERIFY_GENERAL
+  params:
+    query:
+      required:
+      - name: pair
+        type: string
+        intents:
+        - '*'
+        description: 'Kraken USD pair: XBTUSD (Bitcoin), ETHUSD, SOLUSD or XRPUSD.'
+      - name: count
+        type: integer
+        intents:
+        - '*'
+        description: Always 5.
+intent_mapping:
+  LIQUIDITY_DEPTH_VERIFY_GENERAL:
+    endpoint: /0/public/Depth
+    input:
+      pair:
+        from: question
+        how: 'Map asset to pair: BTC=XBTUSD, ETH=ETHUSD, SOL=SOLUSD, XRP=XRPUSD.'
+      count:
+        from: const
+        value: 5
+    output:
+      answer:
+        path: result
+        how: Give best bid, best ask, spread, and summed volume of the 5 bids and 5 asks from the single result
+          entry.
+      source_count:
+        path: result
+        how: Number of source records returned for the answer.
+      sources:
+        path: result
+        how: Cite https://www.kraken.com/ as the source URL.
+      brief:
+        path: result
+        how: 'One plain sentence of at most 80 characters: pair, best bid and best ask.'
+input_schema:
+  type: object
+  required:
+  - pair
+  - count
+  properties:
+    pair:
+      type: string
+    count:
+      type: integer
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: Give best bid, best ask, spread, and summed volume of the 5 bids and 5 asks from the single result
+        entry.
+semantics:
+  supported_intents:
+  - LIQUIDITY_DEPTH_VERIFY_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 2 request(s) per second to this free public API.
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 60
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

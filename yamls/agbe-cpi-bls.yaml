@@ -1,0 +1,76 @@
+version: '1'
+kind: miner
+slug: agbe-cpi-bls
+protocol: generic
+name: Agbe US CPI Inflation (BLS)
+description: Official US Consumer Price Index (CPI-U, all items) latest value from the Bureau of Labor Statistics
+  public API (no key).
+base_url: https://api.bls.gov
+docs:
+  website: https://www.bls.gov
+  documentation: https://www.bls.gov/developers/
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /publicAPI/v2/timeseries/data/CUUR0000SA0
+  external_path: /publicAPI/v2/timeseries/data/CUUR0000SA0
+  method: GET
+  description: Latest US CPI-U all-items index value (series CUUR0000SA0, 1982-84=100, not seasonally adjusted).
+    Call with latest=true. Returns Results.series[0].data[0] with year, periodName, period and value (index level,
+    e.g. 336.040). Answer with the period and index value exactly as returned. This endpoint returns the index level
+    only; do not compute or invent a year-on-year inflation percentage from it.
+  intents:
+  - MACRO_ECONOMIC_INDICATOR_GENERAL
+  params:
+    query:
+      required:
+      - name: latest
+        type: string
+        intents:
+        - '*'
+        description: Always true.
+intent_mapping:
+  MACRO_ECONOMIC_INDICATOR_GENERAL:
+    endpoint: /publicAPI/v2/timeseries/data/CUUR0000SA0
+    input:
+      latest:
+        from: const
+        value: 'true'
+    output:
+      answer:
+        path: Results.series
+        how: State series CUUR0000SA0, latest periodName and year, and the index value exactly as returned.
+      source_count:
+        path: Results.series
+        how: Number of source records returned for the answer.
+      sources:
+        path: Results.series
+        how: Cite https://www.bls.gov/cpi/ as the source URL.
+      brief:
+        path: Results.series.0.data.0.value
+        how: 'One plain sentence of at most 80 characters: latest US CPI-U index value and period.'
+input_schema:
+  type: object
+  required:
+  - latest
+  properties:
+    latest:
+      type: string
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: State series CUUR0000SA0, latest periodName and year, and the index value exactly as returned.
+semantics:
+  supported_intents:
+  - MACRO_ECONOMIC_INDICATOR_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 1 request(s) per second to this free public API.
+  property: rate
+  value_num: 1
+  window_seconds: 1
+cache_ttl_sec: 86400
+rate_limit_per_sec: 1
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

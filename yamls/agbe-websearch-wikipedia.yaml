@@ -1,0 +1,121 @@
+version: '1'
+kind: miner
+slug: agbe-websearch-wikipedia
+protocol: generic
+name: Agbe Web Search (Wikipedia)
+description: 'Live encyclopaedia search from the Wikipedia API (no key): ranked article titles, snippets and total
+  hit count for a query.'
+base_url: https://en.wikipedia.org
+docs:
+  website: https://en.wikipedia.org
+  documentation: https://www.mediawiki.org/wiki/API:Search
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /w/api.php
+  external_path: /w/api.php
+  method: GET
+  description: Search Wikipedia for current reference information. Call with action=query, list=search, srsearch
+    set to short search keywords extracted from the question, format=json, srlimit=5. Returns query.searchinfo.totalhits
+    and query.search[] each with title, snippet and pageid. Answer by naming the top matching articles and what
+    their snippets establish, citing https://en.wikipedia.org/wiki/<title_with_underscores> per article. Never invent
+    an article or snippet.
+  intents:
+  - WEB_SEARCH_GENERAL
+  params:
+    query:
+      required:
+      - name: action
+        type: string
+        intents:
+        - '*'
+        description: Always query.
+      - name: list
+        type: string
+        intents:
+        - '*'
+        description: Always search.
+      - name: srsearch
+        type: string
+        intents:
+        - '*'
+        description: Short search keywords only, e.g. capital of Nigeria.
+      - name: format
+        type: string
+        intents:
+        - '*'
+        description: Always json.
+      - name: srlimit
+        type: integer
+        intents:
+        - '*'
+        description: Always 5.
+intent_mapping:
+  WEB_SEARCH_GENERAL:
+    endpoint: /w/api.php
+    input:
+      action:
+        from: const
+        value: query
+      list:
+        from: const
+        value: search
+      srsearch:
+        from: question
+        how: Extract only the search keywords.
+      format:
+        from: const
+        value: json
+      srlimit:
+        from: const
+        value: 5
+    output:
+      answer:
+        path: query.search
+        how: Name top article titles and what their snippets establish; mention totalhits.
+      source_count:
+        path: query.search
+        how: Number of source records returned for the answer.
+      sources:
+        path: query.search
+        how: 'One URL per article: https://en.wikipedia.org/wiki/ plus its title with underscores.'
+      brief:
+        path: query.searchinfo.totalhits
+        how: One plain sentence of at most 80 characters stating how many articles match.
+input_schema:
+  type: object
+  required:
+  - action
+  - list
+  - srsearch
+  - format
+  - srlimit
+  properties:
+    action:
+      type: string
+    list:
+      type: string
+    srsearch:
+      type: string
+    format:
+      type: string
+    srlimit:
+      type: integer
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: Name top article titles and what their snippets establish; mention totalhits.
+semantics:
+  supported_intents:
+  - WEB_SEARCH_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 2 request(s) per second to this free public API.
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 3600
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

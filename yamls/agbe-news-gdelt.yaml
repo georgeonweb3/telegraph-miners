@@ -1,0 +1,121 @@
+version: '1'
+kind: miner
+slug: agbe-news-gdelt
+protocol: generic
+name: Agbe News Search (GDELT)
+description: 'Live global news search from the GDELT DOC 2.0 API (no key): recent articles matching topic keywords
+  with titles, domains and dates, newest first.'
+base_url: https://api.gdeltproject.org
+docs:
+  website: https://www.gdeltproject.org
+  documentation: https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /api/v2/doc/doc
+  external_path: /api/v2/doc/doc
+  method: GET
+  description: Search recent worldwide news articles. Call with query set to short topic keywords extracted from
+    the question (e.g. climate summit, Nigeria election), mode=artlist, maxrecords=5, format=json, sort=datedesc.
+    Returns articles[] each with title, url, domain, seendate and language. Answer by naming the newest relevant
+    headlines with their domains and dates and cite article urls. Never invent a headline, domain or date not in
+    articles. If articles is empty, say no recent coverage was found.
+  intents:
+  - NEWS_SEARCH_GENERAL
+  params:
+    query:
+      required:
+      - name: query
+        type: string
+        intents:
+        - '*'
+        description: Short news topic keywords only, e.g. climate summit. Not the whole question.
+      - name: mode
+        type: string
+        intents:
+        - '*'
+        description: Always artlist.
+      - name: maxrecords
+        type: integer
+        intents:
+        - '*'
+        description: Always 5.
+      - name: format
+        type: string
+        intents:
+        - '*'
+        description: Always json.
+      - name: sort
+        type: string
+        intents:
+        - '*'
+        description: Always datedesc.
+intent_mapping:
+  NEWS_SEARCH_GENERAL:
+    endpoint: /api/v2/doc/doc
+    input:
+      query:
+        from: question
+        how: Extract only the news topic keywords.
+      mode:
+        from: const
+        value: artlist
+      maxrecords:
+        from: const
+        value: 5
+      format:
+        from: const
+        value: json
+      sort:
+        from: const
+        value: datedesc
+    output:
+      answer:
+        path: articles
+        how: One paragraph naming newest headlines (title), domain and seendate for each returned article.
+      source_count:
+        path: articles
+        how: Number of source records returned for the answer.
+      sources:
+        path: articles
+        how: 'One URL per returned article: its url field.'
+      brief:
+        path: articles.0.title
+        how: One plain sentence of at most 80 characters naming the newest headline topic.
+input_schema:
+  type: object
+  required:
+  - query
+  - mode
+  - maxrecords
+  - format
+  - sort
+  properties:
+    query:
+      type: string
+    mode:
+      type: string
+    maxrecords:
+      type: integer
+    format:
+      type: string
+    sort:
+      type: string
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: One paragraph naming newest headlines (title), domain and seendate for each returned article.
+semantics:
+  supported_intents:
+  - NEWS_SEARCH_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 1 request(s) per second to this free public API.
+  property: rate
+  value_num: 1
+  window_seconds: 1
+cache_ttl_sec: 900
+rate_limit_per_sec: 1
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

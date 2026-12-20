@@ -1,0 +1,98 @@
+version: '1'
+kind: miner
+slug: agbe-books-openlibrary
+protocol: generic
+name: Agbe Books Research (Open Library)
+description: 'Book and bibliography research from Open Library (no key): title, author_name, first_publish_year
+  and edition count for a book query.'
+base_url: https://openlibrary.org
+docs:
+  website: https://openlibrary.org
+  documentation: https://openlibrary.org/dev/docs/api/search
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /search.json
+  external_path: /search.json
+  method: GET
+  description: Search published books by title or author. Call with q set to title/author keywords, limit=5, fields=title,author_name,first_publish_year,edition_count,key.
+    Returns numFound and docs[] each with title, author_name[], first_publish_year and edition_count. Answer naming
+    the top matching works with authors and first publication years, citing https://openlibrary.org plus each doc
+    key. Never invent a book, author or year.
+  intents:
+  - RESEARCH_QUERY_GENERAL
+  params:
+    query:
+      required:
+      - name: q
+        type: string
+        intents:
+        - '*'
+        description: Book title or author keywords only, e.g. dune frank herbert.
+      - name: limit
+        type: integer
+        intents:
+        - '*'
+        description: Always 5.
+      - name: fields
+        type: string
+        intents:
+        - '*'
+        description: Always title,author_name,first_publish_year,edition_count,key.
+intent_mapping:
+  RESEARCH_QUERY_GENERAL:
+    endpoint: /search.json
+    input:
+      q:
+        from: question
+        how: Extract only title/author keywords.
+      limit:
+        from: const
+        value: 5
+      fields:
+        from: const
+        value: title,author_name,first_publish_year,edition_count,key
+    output:
+      answer:
+        path: docs
+        how: Name top works with author_name and first_publish_year; mention numFound.
+      source_count:
+        path: docs
+        how: Number of source records returned for the answer.
+      sources:
+        path: docs
+        how: 'One URL per doc: https://openlibrary.org plus its key.'
+      brief:
+        path: numFound
+        how: One plain sentence of at most 80 characters stating how many book records match.
+input_schema:
+  type: object
+  required:
+  - q
+  - limit
+  - fields
+  properties:
+    q:
+      type: string
+    limit:
+      type: integer
+    fields:
+      type: string
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: Name top works with author_name and first_publish_year; mention numFound.
+semantics:
+  supported_intents:
+  - RESEARCH_QUERY_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 2 request(s) per second to this free public API.
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 86400
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

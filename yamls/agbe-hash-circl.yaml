@@ -1,0 +1,80 @@
+version: '1'
+kind: miner
+slug: agbe-hash-circl
+protocol: generic
+name: Agbe Malware Hash Lookup (CIRCL)
+description: 'Known-file and known-malware hash lookup from CIRCL hashlookup (no key): KnownMalicious source when
+  flagged, file name and size for known hashes.'
+base_url: https://hashlookup.circl.lu
+docs:
+  website: https://www.circl.lu/services/hashlookup/
+  documentation: https://www.circl.lu/services/hashlookup/
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /lookup/sha256
+  external_path: /lookup/sha256/{hash}
+  method: GET
+  description: Check whether a SHA-256 file hash is known malicious or a known legitimate file. The hash path segment
+    is the 64-hex SHA-256, lower case. Returns JSON with FileName, FileSize and, for flagged files, KnownMalicious
+    naming the source (e.g. the EICAR test file hash returns KnownMalicious malshare.com). malicious is true exactly
+    when KnownMalicious is present; a known file without KnownMalicious is not flagged; an unknown hash (404) means
+    not in the database, not proven safe. State which of the three cases applies.
+  intents:
+  - MALWARE_DETECTION_HASH
+  params:
+    path:
+      required:
+      - name: hash
+        type: string
+        intents:
+        - '*'
+        description: 64-hex SHA-256 hash, lower case, no 0x prefix.
+intent_mapping:
+  MALWARE_DETECTION_HASH:
+    endpoint: /lookup/sha256
+    input:
+      hash:
+        from: question
+        how: The SHA-256 hash exactly as given, lower case, strip 0x.
+    output:
+      malicious:
+        path: KnownMalicious
+        how: true exactly when KnownMalicious is present; known file without it is false; unknown hash is not proven
+          safe.
+      answer:
+        path: KnownMalicious
+        how: malicious true iff KnownMalicious present (name its source and FileName); known without it = not flagged;
+          unknown = not in database, not proven safe.
+      sources:
+        path: KnownMalicious
+        how: Cite https://www.circl.lu/services/hashlookup/ as the source URL.
+      brief:
+        path: FileName
+        how: 'One plain sentence of at most 80 characters: file name and malicious flag state.'
+input_schema:
+  type: object
+  required:
+  - hash
+  properties:
+    hash:
+      type: string
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: malicious true iff KnownMalicious present (name its source and FileName); known without it =
+        not flagged; unknown = not in database, not proven safe.
+semantics:
+  supported_intents:
+  - MALWARE_DETECTION_HASH
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 2 request(s) per second to this free public API.
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 86400
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

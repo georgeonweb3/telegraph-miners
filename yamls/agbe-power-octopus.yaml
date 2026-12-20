@@ -1,0 +1,78 @@
+version: '1'
+kind: miner
+slug: agbe-power-octopus
+protocol: generic
+name: Agbe UK Power Price (Octopus Agile)
+description: 'Half-hourly UK electricity unit rates from Octopus Energy''s public Agile tariff API (no key): value_inc_vat
+  pence per kWh with valid_from/valid_to.'
+base_url: https://api.octopus.energy
+docs:
+  website: https://octopus.energy
+  documentation: https://developer.octopus.energy/docs/api/
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /v1/products/AGILE-24-10-01/electricity-tariffs/E-1R-AGILE-24-10-01-C/standard-unit-rates/
+  external_path: /v1/products/AGILE-24-10-01/electricity-tariffs/E-1R-AGILE-24-10-01-C/standard-unit-rates/
+  method: GET
+  description: Current half-hourly Agile electricity unit rates for Octopus region C (London). Call with page_size=5.
+    Returns results[] each with value_inc_vat and value_exc_vat in pence per kWh and valid_from/valid_to timestamps,
+    newest first. Answer with the rate whose window covers now if present, else the first result, giving value_inc_vat
+    p/kWh and its valid window exactly. This is a UK retail tariff rate, not wholesale grid price; say so.
+  intents:
+  - GRID_POWER_PRICE_GENERAL
+  params:
+    query:
+      required:
+      - name: page_size
+        type: integer
+        intents:
+        - '*'
+        description: Always 5.
+intent_mapping:
+  GRID_POWER_PRICE_GENERAL:
+    endpoint: /v1/products/AGILE-24-10-01/electricity-tariffs/E-1R-AGILE-24-10-01-C/standard-unit-rates/
+    input:
+      page_size:
+        from: const
+        value: 5
+    output:
+      answer:
+        path: results
+        how: Give the current/first value_inc_vat pence per kWh and valid_from to valid_to window; note UK Agile
+          retail tariff, region C.
+      source_count:
+        path: results
+        how: Number of source records returned for the answer.
+      sources:
+        path: results
+        how: Cite https://octopus.energy/smart/agile/ as the source URL.
+      brief:
+        path: results.0.value_inc_vat
+        how: 'One plain sentence of at most 80 characters: current Agile unit rate p/kWh.'
+input_schema:
+  type: object
+  required:
+  - page_size
+  properties:
+    page_size:
+      type: integer
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: Give the current/first value_inc_vat pence per kWh and valid_from to valid_to window; note UK
+        Agile retail tariff, region C.
+semantics:
+  supported_intents:
+  - GRID_POWER_PRICE_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 2 request(s) per second to this free public API.
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 1800
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

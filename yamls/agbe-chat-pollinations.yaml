@@ -1,0 +1,75 @@
+version: '1'
+kind: miner
+slug: agbe-chat-pollinations
+protocol: generic
+name: Agbe Chat Completion (Pollinations)
+description: 'General chat completion from the Pollinations text API (no key): the prompt is the URL path and the
+  response body is plain answer text.'
+base_url: https://text.pollinations.ai
+docs:
+  website: https://pollinations.ai
+  documentation: https://pollinations.ai/
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /chat
+  external_path: /{prompt}
+  method: GET
+  description: Answer a general chat question. The prompt path segment is the user's question URL-encoded as one
+    path segment, e.g. Reply%20with%20one%20short%20sentence%20about%20Lagos. The response body is plain text, the
+    model's answer, not JSON. Return that text as the answer, trimmed. Do not add facts beyond the returned text.
+  intents:
+  - CHAT_COMPLETION_GENERAL
+  params:
+    path:
+      required:
+      - name: prompt
+        type: string
+        intents:
+        - '*'
+        description: The user question URL-encoded as one path segment, spaces as %20.
+intent_mapping:
+  CHAT_COMPLETION_GENERAL:
+    endpoint: /chat
+    input:
+      prompt:
+        from: question
+        how: The full question URL-encoded, spaces as %20, no slashes.
+    output:
+      answer:
+        path: $
+        how: Return the plain-text response body as the answer, trimmed.
+      source_count:
+        path: $
+        how: Number of source records returned for the answer.
+      sources:
+        path: $
+        how: Cite https://pollinations.ai/ as the source URL.
+      brief:
+        path: $
+        how: First sentence of the returned text, at most 80 characters.
+input_schema:
+  type: object
+  required:
+  - prompt
+  properties:
+    prompt:
+      type: string
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: Return the plain-text response body as the answer, trimmed.
+semantics:
+  supported_intents:
+  - CHAT_COMPLETION_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 1 request(s) per second to this free public API.
+  property: rate
+  value_num: 1
+  window_seconds: 1
+cache_ttl_sec: 0
+rate_limit_per_sec: 1
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

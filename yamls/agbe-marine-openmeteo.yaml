@@ -1,0 +1,104 @@
+version: '1'
+kind: miner
+slug: agbe-marine-openmeteo
+protocol: generic
+name: Agbe Sea Conditions (Open-Meteo Marine)
+description: 'Live sea-state telemetry from Open-Meteo Marine (no key): current wave_height metres at a latitude/longitude,
+  for shipping delay risk.'
+base_url: https://marine-api.open-meteo.com
+docs:
+  website: https://open-meteo.com
+  documentation: https://open-meteo.com/en/docs/marine-weather-api
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /v1/marine
+  external_path: /v1/marine
+  method: GET
+  description: 'Current sea conditions at one ocean point. Call with latitude and longitude decimal degrees (English
+    Channel 50.1,1.5; North Sea 54.0,3.0; Gulf of Guinea 4.5,3.5; Mediterranean 36.0,15.0; Bay of Bengal 15.0,89.0;
+    South China Sea 15.0,114.0) and current=wave_height,wave_direction,wave_period. Returns current.wave_height
+    in metres, wave_direction degrees, wave_period seconds and time. Answer with wave height, direction and period
+    exactly, and a plain delay-risk read: under 1.25m slight, 1.25-2.5m moderate, above 2.5m rough for small vessels.
+    Land points return nulls; say so.'
+  intents:
+  - SHIPMENT_DELAY_RISK_GENERAL
+  params:
+    query:
+      required:
+      - name: latitude
+        type: number
+        intents:
+        - '*'
+        description: Latitude decimal degrees of the sea point, e.g. 50.1 English Channel.
+      - name: longitude
+        type: number
+        intents:
+        - '*'
+        description: Longitude decimal degrees, e.g. 1.5 English Channel.
+      - name: current
+        type: string
+        intents:
+        - '*'
+        description: Always wave_height,wave_direction,wave_period.
+intent_mapping:
+  SHIPMENT_DELAY_RISK_GENERAL:
+    endpoint: /v1/marine
+    input:
+      latitude:
+        from: question
+        how: 'Latitude of named sea area: English Channel 50.1, North Sea 54.0, Gulf of Guinea 4.5, Mediterranean
+          36.0, Bay of Bengal 15.0, South China Sea 15.0; otherwise best-known sea-point latitude.'
+      longitude:
+        from: question
+        how: 'Longitude of named sea area: English Channel 1.5, North Sea 3.0, Gulf of Guinea 3.5, Mediterranean
+          15.0, Bay of Bengal 89.0, South China Sea 114.0; otherwise best-known longitude.'
+      current:
+        from: const
+        value: wave_height,wave_direction,wave_period
+    output:
+      answer:
+        path: current
+        how: State wave_height metres, wave_direction, wave_period and time, with slight/moderate/rough delay-risk
+          read.
+      source_count:
+        path: current
+        how: Number of source records returned for the answer.
+      sources:
+        path: current
+        how: Cite https://open-meteo.com/en/docs/marine-weather-api as source.
+      brief:
+        path: current.wave_height
+        how: 'One plain sentence of at most 80 characters: wave height metres at the point.'
+input_schema:
+  type: object
+  required:
+  - latitude
+  - longitude
+  - current
+  properties:
+    latitude:
+      type: number
+    longitude:
+      type: number
+    current:
+      type: string
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: State wave_height metres, wave_direction, wave_period and time, with slight/moderate/rough delay-risk
+        read.
+semantics:
+  supported_intents:
+  - SHIPMENT_DELAY_RISK_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 2 request(s) per second to this free public API.
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 3600
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

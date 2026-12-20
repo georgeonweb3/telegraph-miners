@@ -1,0 +1,63 @@
+version: '1'
+kind: miner
+slug: agbe-onchain-blockchair
+protocol: generic
+name: Agbe Bitcoin Network Metrics (Blockchair)
+description: 'Bitcoin network metrics from Blockchair (no key): block height, difficulty, circulation, 24h transactions
+  and volume.'
+base_url: https://api.blockchair.com
+docs:
+  website: https://blockchair.com
+  documentation: https://blockchair.com/api/docs
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /bitcoin/stats
+  external_path: /bitcoin/stats
+  method: GET
+  description: Current Bitcoin network metrics. No parameters. Returns data{blocks (chain height), difficulty, circulation
+    (satoshis in circulation), transactions_24h, volume_24h (satoshis), mempool_transactions, average_transaction_fee_24h}.
+    Answer with block height, difficulty, circulation converted to BTC (divide by 100000000), transactions_24h and
+    mempool_transactions exactly. Never report satoshi values as BTC.
+  intents:
+  - ONCHAIN_METRIC_VERIFY_GENERAL
+  params: {}
+intent_mapping:
+  ONCHAIN_METRIC_VERIFY_GENERAL:
+    endpoint: /bitcoin/stats
+    input: {}
+    output:
+      answer:
+        path: data
+        how: State blocks height, difficulty, circulation BTC (satoshis/1e8), transactions_24h and mempool_transactions.
+      source_count:
+        path: data
+        how: Number of source records returned for the answer.
+      sources:
+        path: data
+        how: Cite https://blockchair.com/bitcoin as the source URL.
+      brief:
+        path: data.blocks
+        how: 'One plain sentence of at most 80 characters: Bitcoin height and 24h transactions.'
+input_schema:
+  type: object
+  required: []
+  properties: {}
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: State blocks height, difficulty, circulation BTC (satoshis/1e8), transactions_24h and mempool_transactions.
+semantics:
+  supported_intents:
+  - ONCHAIN_METRIC_VERIFY_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 1 request(s) per second to this free public API.
+  property: rate
+  value_num: 1
+  window_seconds: 1
+cache_ttl_sec: 900
+rate_limit_per_sec: 1
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

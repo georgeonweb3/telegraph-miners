@@ -1,0 +1,82 @@
+version: '1'
+kind: miner
+slug: agbe-storm-nws
+protocol: generic
+name: Agbe Severe Weather Alerts (NWS)
+description: Active US severe-weather watches, warnings and advisories for a latitude/longitude point from the National
+  Weather Service API (no key).
+base_url: https://api.weather.gov
+docs:
+  website: https://www.weather.gov
+  documentation: https://www.weather.gov/documentation/services-web-api
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /alerts/active
+  external_path: /alerts/active
+  method: GET
+  description: 'Active National Weather Service alerts at one US location. Call with point set to latitude,longitude
+    decimal degrees (e.g. Houston 29.76,-95.37; Miami 25.76,-80.19; Chicago 41.88,-87.63; New York 40.71,-74.01;
+    Los Angeles 34.05,-118.24; Dallas 32.78,-96.80; Atlanta 33.75,-84.39; Seattle 47.61,-122.33; Denver 39.74,-104.99;
+    Phoenix 33.45,-112.07). Returns features[]; each has properties.event (e.g. Tornado Warning), headline, severity,
+    expires and instruction. Empty features means no active alert at that point: say so plainly. Never invent an
+    alert.'
+  intents:
+  - STORM_ALERT_GENERAL
+  params:
+    query:
+      required:
+      - name: point
+        type: string
+        intents:
+        - '*'
+        description: Latitude,longitude decimal degrees, e.g. 29.76,-95.37 for Houston. US locations only.
+intent_mapping:
+  STORM_ALERT_GENERAL:
+    endpoint: /alerts/active
+    input:
+      point:
+        from: question
+        how: 'Convert the named US place to lat,lon: Houston 29.76,-95.37; Miami 25.76,-80.19; Chicago 41.88,-87.63;
+          New York 40.71,-74.01; Los Angeles 34.05,-118.24; Dallas 32.78,-96.80; Atlanta 33.75,-84.39; Seattle 47.61,-122.33;
+          Denver 39.74,-104.99; Phoenix 33.45,-112.07; otherwise best-known coordinates of the named US place.'
+    output:
+      answer:
+        path: features
+        how: Name each alert properties.event, headline, severity and expires; empty features means no active alerts
+          at that point.
+      source_count:
+        path: features
+        how: Number of source records returned for the answer.
+      sources:
+        path: features
+        how: Cite https://www.weather.gov/ as the source URL.
+      brief:
+        path: title
+        how: One plain sentence of at most 80 characters stating whether alerts are active at the point.
+input_schema:
+  type: object
+  required:
+  - point
+  properties:
+    point:
+      type: string
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: Name each alert properties.event, headline, severity and expires; empty features means no active
+        alerts at that point.
+semantics:
+  supported_intents:
+  - STORM_ALERT_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 2 request(s) per second to this free public API.
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 300
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

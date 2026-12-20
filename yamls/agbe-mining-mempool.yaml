@@ -1,0 +1,63 @@
+version: '1'
+kind: miner
+slug: agbe-mining-mempool
+protocol: generic
+name: Agbe Bitcoin Mining Hashrate (mempool.space)
+description: 'Bitcoin network hashrate and difficulty from mempool.space (no key): daily avgHashrate for the last
+  3 days and current difficulty.'
+base_url: https://mempool.space
+docs:
+  website: https://mempool.space
+  documentation: https://mempool.space/docs/api/rest
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /api/v1/mining/hashrate/3d
+  external_path: /api/v1/mining/hashrate/3d
+  method: GET
+  description: Bitcoin mining hashrate over the last 3 days. No parameters. Returns hashrates[] each with timestamp
+    and avgHashrate in hashes per second (e.g. 8.9e20 = about 890 EH/s), plus currentDifficulty and currentHashrate.
+    Answer with currentHashrate converted to EH/s (divide by 1e18) and currentDifficulty exactly, and the daily
+    trend. Hashprice in currency is not returned; do not invent it.
+  intents:
+  - MINING_HASHPRICE_VERIFY_GENERAL
+  params: {}
+intent_mapping:
+  MINING_HASHPRICE_VERIFY_GENERAL:
+    endpoint: /api/v1/mining/hashrate/3d
+    input: {}
+    output:
+      answer:
+        path: currentHashrate
+        how: State currentHashrate in EH/s (value/1e18), currentDifficulty, and daily avgHashrate trend.
+      source_count:
+        path: currentHashrate
+        how: Number of source records returned for the answer.
+      sources:
+        path: currentHashrate
+        how: Cite https://mempool.space/mining as the source URL.
+      brief:
+        path: currentDifficulty
+        how: 'One plain sentence of at most 80 characters: Bitcoin hashrate EH/s and difficulty.'
+input_schema:
+  type: object
+  required: []
+  properties: {}
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: State currentHashrate in EH/s (value/1e18), currentDifficulty, and daily avgHashrate trend.
+semantics:
+  supported_intents:
+  - MINING_HASHPRICE_VERIFY_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 2 request(s) per second to this free public API.
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 3600
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

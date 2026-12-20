@@ -1,0 +1,90 @@
+version: '1'
+kind: miner
+slug: agbe-fraud-ipapi
+protocol: generic
+name: Agbe IP Fraud Signals (ip-api)
+description: 'IP fraud-risk signals from ip-api.com (no key): proxy/VPN flag, hosting/datacenter flag, country,
+  city and ISP for an IP address.'
+base_url: http://ip-api.com
+docs:
+  website: https://ip-api.com
+  documentation: https://ip-api.com/docs/api:json
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /json
+  external_path: /json/{ip}
+  method: GET
+  description: 'Fraud-risk signals for one public IP address. The ip path segment is the bare IPv4/IPv6 address.
+    Call with fields=status,country,city,isp,proxy,hosting,query. Returns status, country, city, isp, proxy (true
+    if VPN/proxy/Tor exit) and hosting (true if datacenter/hosting range). Answer with proxy and hosting flags exactly,
+    plus country, city and ISP, and a plain risk read: proxy or hosting true raises fraud risk for consumer signups.
+    Never claim an IP is safe solely from these flags.'
+  intents:
+  - FRAUD_RISK_GENERAL
+  params:
+    path:
+      required:
+      - name: ip
+        type: string
+        intents:
+        - '*'
+        description: Bare public IP address, e.g. 8.8.8.8.
+    query:
+      required:
+      - name: fields
+        type: string
+        intents:
+        - '*'
+        description: Always status,country,city,isp,proxy,hosting,query.
+intent_mapping:
+  FRAUD_RISK_GENERAL:
+    endpoint: /json
+    input:
+      fields:
+        from: const
+        value: status,country,city,isp,proxy,hosting,query
+      ip:
+        from: question
+        how: Bare IP address exactly as given.
+    output:
+      answer:
+        path: proxy
+        how: State proxy flag, hosting flag, country, city and isp exactly, with a plain fraud-risk read.
+      source_count:
+        path: proxy
+        how: Number of source records returned for the answer.
+      sources:
+        path: proxy
+        how: Cite https://ip-api.com/ as the source URL.
+      brief:
+        path: isp
+        how: 'One plain sentence of at most 80 characters: IP proxy/hosting flags and ISP.'
+input_schema:
+  type: object
+  required:
+  - fields
+  - ip
+  properties:
+    fields:
+      type: string
+    ip:
+      type: string
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: State proxy flag, hosting flag, country, city and isp exactly, with a plain fraud-risk read.
+semantics:
+  supported_intents:
+  - FRAUD_RISK_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 2 request(s) per second to this free public API.
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 3600
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

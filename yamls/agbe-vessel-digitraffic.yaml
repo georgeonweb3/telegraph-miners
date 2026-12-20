@@ -1,0 +1,77 @@
+version: '1'
+kind: miner
+slug: agbe-vessel-digitraffic
+protocol: generic
+name: Agbe Vessel Telemetry (Digitraffic AIS)
+description: 'Live vessel AIS telemetry from Finland''s Digitraffic marine API (no key): vessel name, call sign,
+  destination, draught, ETA and IMO by MMSI.'
+base_url: https://meri.digitraffic.fi
+docs:
+  website: https://www.digitraffic.fi/en/marine-traffic/
+  documentation: https://www.digitraffic.fi/en/marine-traffic/
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /api/ais/v1/vessels
+  external_path: /api/ais/v1/vessels/{mmsi}
+  method: GET
+  description: Live AIS identity and voyage telemetry for one vessel by MMSI (9 digits, e.g. 230629000 Viking Grace).
+    Returns name, callSign, destination, draught (decimetres), eta, imo, mmsi and referencePoint fields. Answer
+    with vessel name, callSign, destination, draught in metres (value/10) and imo exactly as returned. Coverage
+    is strongest in Finnish/Baltic waters; a missing vessel means no recent AIS record there, not that the vessel
+    does not exist.
+  intents:
+  - VESSEL_TELEMETRY_VERIFY_GENERAL
+  params:
+    path:
+      required:
+      - name: mmsi
+        type: string
+        intents:
+        - '*'
+        description: 9-digit MMSI, e.g. 230629000.
+intent_mapping:
+  VESSEL_TELEMETRY_VERIFY_GENERAL:
+    endpoint: /api/ais/v1/vessels
+    input:
+      mmsi:
+        from: question
+        how: MMSI digits exactly as given.
+    output:
+      answer:
+        path: name
+        how: State vessel name, callSign, destination, draught metres (draught/10) and imo exactly.
+      source_count:
+        path: name
+        how: Number of source records returned for the answer.
+      sources:
+        path: name
+        how: Cite https://www.digitraffic.fi/en/marine-traffic/ as the source URL.
+      brief:
+        path: destination
+        how: 'One plain sentence of at most 80 characters: vessel name and destination.'
+input_schema:
+  type: object
+  required:
+  - mmsi
+  properties:
+    mmsi:
+      type: string
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: State vessel name, callSign, destination, draught metres (draught/10) and imo exactly.
+semantics:
+  supported_intents:
+  - VESSEL_TELEMETRY_VERIFY_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 2 request(s) per second to this free public API.
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 900
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

@@ -1,0 +1,98 @@
+version: '1'
+kind: miner
+slug: agbe-music-itunes
+protocol: generic
+name: Agbe Music Catalog Verify (iTunes)
+description: 'Music track and album verification from Apple''s iTunes Search API (no key): artistName, trackName,
+  collectionName, releaseDate and genre.'
+base_url: https://itunes.apple.com
+docs:
+  website: https://music.apple.com
+  documentation: https://developer.apple.com/library/archive/documentation/AudioVideo/Conceptual/iTuneSearchAPI/
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /search
+  external_path: /search
+  method: GET
+  description: Verify a song or album in Apple's music catalog. Call with term set to artist and/or track keywords,
+    media=music, limit=5. Returns resultCount and results[] each with artistName, trackName, collectionName, releaseDate,
+    primaryGenreName and trackViewUrl. Answer naming matching tracks with artist, album and release year exactly
+    as returned, citing trackViewUrl. resultCount 0 means no catalog match, not that the song does not exist anywhere.
+  intents:
+  - CONTENT_VERIFICATION_GENERAL
+  params:
+    query:
+      required:
+      - name: term
+        type: string
+        intents:
+        - '*'
+        description: Artist and/or track keywords, e.g. coldplay yellow.
+      - name: media
+        type: string
+        intents:
+        - '*'
+        description: Always music.
+      - name: limit
+        type: integer
+        intents:
+        - '*'
+        description: Always 5.
+intent_mapping:
+  CONTENT_VERIFICATION_GENERAL:
+    endpoint: /search
+    input:
+      term:
+        from: question
+        how: Extract only artist/track keywords.
+      media:
+        from: const
+        value: music
+      limit:
+        from: const
+        value: 5
+    output:
+      answer:
+        path: results
+        how: Name matching trackName, artistName, collectionName and release year exactly as returned.
+      source_count:
+        path: results
+        how: Number of source records returned for the answer.
+      sources:
+        path: results
+        how: 'One URL per result: its trackViewUrl.'
+      brief:
+        path: resultCount
+        how: One plain sentence of at most 80 characters stating catalog matches found.
+input_schema:
+  type: object
+  required:
+  - term
+  - media
+  - limit
+  properties:
+    term:
+      type: string
+    media:
+      type: string
+    limit:
+      type: integer
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: Name matching trackName, artistName, collectionName and release year exactly as returned.
+semantics:
+  supported_intents:
+  - CONTENT_VERIFICATION_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 2 request(s) per second to this free public API.
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 86400
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
