@@ -3,9 +3,9 @@ kind: miner
 slug: agbe-dns-google
 protocol: generic
 name: Agbe DNS Lookup (Google Public DNS)
-description: DNS record lookup and email-security record checks via Google Public DNS DNS-over-HTTPS JSON (no key).
-  Call /resolve with name and type (A, AAAA, MX, TXT, CNAME, NS). Status 0 is NOERROR; Answer[] holds the records
-  with data and TTL. A record exists only when Status is 0 and Answer is present and non-empty.
+description: DNS record lookup via Google Public DNS DNS-over-HTTPS JSON (no key). Call /resolve with name and type
+  (A, AAAA, MX, TXT, CNAME, NS). Status 0 is NOERROR; Answer[] holds the records with data and TTL. A record exists
+  only when Status is 0 and Answer is present and non-empty.
 base_url: https://dns.google
 docs:
   website: https://dns.google
@@ -22,7 +22,6 @@ endpoints:
     has_record is true iff Status is 0 AND Answer has at least one record.'
   intents:
   - DNS_RECORD_LOOKUP_GENERAL
-  - EMAIL_SECURITY_GENERAL
   params:
     query:
       required:
@@ -60,7 +59,6 @@ output_schema:
 semantics:
   supported_intents:
   - DNS_RECORD_LOOKUP_GENERAL
-  - EMAIL_SECURITY_GENERAL
   signal_mapping:
     label_field: Answer
 limitations:
@@ -90,19 +88,3 @@ intent_mapping:
         path: Status
         how: true only when Status is 0 AND the Answer list in the response is present with at least one record.
           false when Status is non-zero or Answer is absent/empty.
-  EMAIL_SECURITY_GENERAL:
-    endpoint: /resolve
-    input:
-      name:
-        from: domain
-        how: Bare domain. If record_type is DMARC, prefix the domain with _dmarc. (e.g. _dmarc.google.com). If DKIM
-          and a selector is given, use <selector>._domainkey.<domain>. Otherwise the bare domain, no scheme/path.
-      type:
-        from: record_type
-        how: 'DNS type to actually query: MX stays MX; TXT, SPF, DMARC and DKIM all become TXT; A, AAAA, CNAME,
-          NS, SOA, PTR stay as given, upper case. Never send DMARC, SPF or DKIM as the type.'
-    output:
-      lookup_ok:
-        path: Status
-        how: true if and only if Status is 0 (NOERROR). Any other Status value means false. Answer presence does
-          not change lookup_ok.

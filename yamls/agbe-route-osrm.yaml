@@ -13,32 +13,65 @@ docs:
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
 - path: /route
-  external_path: /route/v1/driving/{coords}
+  external_path: /route/v1/driving/{origin_coords};{destination_coords}
   method: GET
-  description: 'Driving time between two places. coords is origin_lon,origin_lat;destination_lon,destination_lat,
-    LONGITUDE FIRST. Build coords as origin_lon,origin_lat;destination_lon,destination_lat. Coordinates given in
-    the question are latitude,longitude pairs: SWAP each pair so longitude comes first. Example: London (51.5074,-0.1278)
-    to Paris (48.8566,2.3522) becomes -0.1278,51.5074;2.3522,48.8566. Place names without coords: London -0.1278,51.5074;
-    Paris 2.3522,48.8566; Berlin 13.4050,52.5200; New York -74.0060,40.7128; Los Angeles -118.2437,34.0522; Lagos
-    3.3792,6.5244; Abuja 7.4951,9.0579; Tokyo 139.6503,35.6762; Sydney 151.2093,-33.8688; San Francisco -122.4194,37.7749;
-    Chicago -87.6298,41.8781; Toronto -79.3832,43.6532; Dubai 55.2708,25.2048. Always overview=false. Returns routes[0].duration
-    in seconds and routes[0].distance in metres. duration answer is routes[0].duration seconds exactly as returned,
-    free-flow without live traffic. If code is not Ok, no driving route was found.'
+  description: 'Driving time between two places. origin_coords is the start point and destination_coords is the
+    end point, each longitude,latitude. Coordinates as longitude,latitude (LONGITUDE FIRST). Coordinates given in
+    the question are latitude,longitude pairs: SWAP each pair. Example London (51.5074,-0.1278) becomes -0.1278,51.5074;
+    Paris (48.8566,2.3522) becomes 2.3522,48.8566. Place names: London -0.1278,51.5074; Paris 2.3522,48.8566; Berlin
+    13.4050,52.5200; New York -74.0060,40.7128; Los Angeles -118.2437,34.0522; Lagos 3.3792,6.5244; Abuja 7.4951,9.0579;
+    Tokyo 139.6503,35.6762; Sydney 151.2093,-33.8688; San Francisco -122.4194,37.7749; Chicago -87.6298,41.8781;
+    Toronto -79.3832,43.6532; Dubai 55.2708,25.2048; Madrid -3.7038,40.4168; Rome 12.4964,41.9028; Amsterdam 4.9041,52.3676;
+    Miami -80.1918,25.7617; Boston -71.0589,42.3601; Seattle -122.3321,47.6062; Denver -104.9903,39.7392; Houston
+    -95.3698,29.7604; Atlanta -84.3880,33.7490; Phoenix -112.0740,33.4484; Detroit -83.0458,42.3314; Minneapolis
+    -93.2650,44.9778; Portland -122.6765,45.5152; Las Vegas -115.1398,36.1699; Nashville -86.7816,36.1627; Austin
+    -97.7431,30.2672; Dallas -96.7970,32.7767; Philadelphia -75.1652,39.9526; Washington DC -77.0369,38.9072; Vancouver
+    -123.1207,49.2827; Montreal -73.5673,45.5017; Mexico City -99.1332,19.4326; Sao Paulo -46.6333,-23.5405; Mumbai
+    72.8777,19.0760; Delhi 77.1025,28.7041; Singapore 103.8198,1.3521; Hong Kong 114.1694,22.3193; Seoul 126.9780,37.5665;
+    Johannesburg 28.0473,-26.2049; Cairo 31.2357,30.0444; Nairobi 36.8219,-1.2921; Accra -0.1869,5.6037. Always
+    overview=false. Returns routes[0].duration in seconds and routes[0].distance in metres. duration answer is routes[0].duration
+    seconds exactly as returned, free-flow without live traffic. If code is not Ok, no driving route was found.'
   intents:
   - ROUTE_ETA_GENERAL
   params:
     path:
       required:
-      - name: coords
+      - name: origin_coords
         type: string
         intents:
         - '*'
-        description: 'Build coords as origin_lon,origin_lat;destination_lon,destination_lat. Coordinates given in
-          the question are latitude,longitude pairs: SWAP each pair so longitude comes first. Example: London (51.5074,-0.1278)
-          to Paris (48.8566,2.3522) becomes -0.1278,51.5074;2.3522,48.8566. Place names without coords: London -0.1278,51.5074;
-          Paris 2.3522,48.8566; Berlin 13.4050,52.5200; New York -74.0060,40.7128; Los Angeles -118.2437,34.0522;
-          Lagos 3.3792,6.5244; Abuja 7.4951,9.0579; Tokyo 139.6503,35.6762; Sydney 151.2093,-33.8688; San Francisco
-          -122.4194,37.7749; Chicago -87.6298,41.8781; Toronto -79.3832,43.6532; Dubai 55.2708,25.2048.'
+        description: 'Start point. Coordinates as longitude,latitude (LONGITUDE FIRST). Coordinates given in the
+          question are latitude,longitude pairs: SWAP each pair. Example London (51.5074,-0.1278) becomes -0.1278,51.5074;
+          Paris (48.8566,2.3522) becomes 2.3522,48.8566. Place names: London -0.1278,51.5074; Paris 2.3522,48.8566;
+          Berlin 13.4050,52.5200; New York -74.0060,40.7128; Los Angeles -118.2437,34.0522; Lagos 3.3792,6.5244;
+          Abuja 7.4951,9.0579; Tokyo 139.6503,35.6762; Sydney 151.2093,-33.8688; San Francisco -122.4194,37.7749;
+          Chicago -87.6298,41.8781; Toronto -79.3832,43.6532; Dubai 55.2708,25.2048; Madrid -3.7038,40.4168; Rome
+          12.4964,41.9028; Amsterdam 4.9041,52.3676; Miami -80.1918,25.7617; Boston -71.0589,42.3601; Seattle -122.3321,47.6062;
+          Denver -104.9903,39.7392; Houston -95.3698,29.7604; Atlanta -84.3880,33.7490; Phoenix -112.0740,33.4484;
+          Detroit -83.0458,42.3314; Minneapolis -93.2650,44.9778; Portland -122.6765,45.5152; Las Vegas -115.1398,36.1699;
+          Nashville -86.7816,36.1627; Austin -97.7431,30.2672; Dallas -96.7970,32.7767; Philadelphia -75.1652,39.9526;
+          Washington DC -77.0369,38.9072; Vancouver -123.1207,49.2827; Montreal -73.5673,45.5017; Mexico City -99.1332,19.4326;
+          Sao Paulo -46.6333,-23.5405; Mumbai 72.8777,19.0760; Delhi 77.1025,28.7041; Singapore 103.8198,1.3521;
+          Hong Kong 114.1694,22.3193; Seoul 126.9780,37.5665; Johannesburg 28.0473,-26.2049; Cairo 31.2357,30.0444;
+          Nairobi 36.8219,-1.2921; Accra -0.1869,5.6037.'
+      - name: destination_coords
+        type: string
+        intents:
+        - '*'
+        description: 'End point. Coordinates as longitude,latitude (LONGITUDE FIRST). Coordinates given in the question
+          are latitude,longitude pairs: SWAP each pair. Example London (51.5074,-0.1278) becomes -0.1278,51.5074;
+          Paris (48.8566,2.3522) becomes 2.3522,48.8566. Place names: London -0.1278,51.5074; Paris 2.3522,48.8566;
+          Berlin 13.4050,52.5200; New York -74.0060,40.7128; Los Angeles -118.2437,34.0522; Lagos 3.3792,6.5244;
+          Abuja 7.4951,9.0579; Tokyo 139.6503,35.6762; Sydney 151.2093,-33.8688; San Francisco -122.4194,37.7749;
+          Chicago -87.6298,41.8781; Toronto -79.3832,43.6532; Dubai 55.2708,25.2048; Madrid -3.7038,40.4168; Rome
+          12.4964,41.9028; Amsterdam 4.9041,52.3676; Miami -80.1918,25.7617; Boston -71.0589,42.3601; Seattle -122.3321,47.6062;
+          Denver -104.9903,39.7392; Houston -95.3698,29.7604; Atlanta -84.3880,33.7490; Phoenix -112.0740,33.4484;
+          Detroit -83.0458,42.3314; Minneapolis -93.2650,44.9778; Portland -122.6765,45.5152; Las Vegas -115.1398,36.1699;
+          Nashville -86.7816,36.1627; Austin -97.7431,30.2672; Dallas -96.7970,32.7767; Philadelphia -75.1652,39.9526;
+          Washington DC -77.0369,38.9072; Vancouver -123.1207,49.2827; Montreal -73.5673,45.5017; Mexico City -99.1332,19.4326;
+          Sao Paulo -46.6333,-23.5405; Mumbai 72.8777,19.0760; Delhi 77.1025,28.7041; Singapore 103.8198,1.3521;
+          Hong Kong 114.1694,22.3193; Seoul 126.9780,37.5665; Johannesburg 28.0473,-26.2049; Cairo 31.2357,30.0444;
+          Nairobi 36.8219,-1.2921; Accra -0.1869,5.6037.'
     query:
       required:
       - name: overview
@@ -50,15 +83,38 @@ intent_mapping:
   ROUTE_ETA_GENERAL:
     endpoint: /route
     input:
-      coords:
+      origin_coords:
         from: origin
-        how: 'Build coords as origin_lon,origin_lat;destination_lon,destination_lat. Coordinates given in the question
-          are latitude,longitude pairs: SWAP each pair so longitude comes first. Example: London (51.5074,-0.1278)
-          to Paris (48.8566,2.3522) becomes -0.1278,51.5074;2.3522,48.8566. Place names without coords: London -0.1278,51.5074;
-          Paris 2.3522,48.8566; Berlin 13.4050,52.5200; New York -74.0060,40.7128; Los Angeles -118.2437,34.0522;
-          Lagos 3.3792,6.5244; Abuja 7.4951,9.0579; Tokyo 139.6503,35.6762; Sydney 151.2093,-33.8688; San Francisco
-          -122.4194,37.7749; Chicago -87.6298,41.8781; Toronto -79.3832,43.6532; Dubai 55.2708,25.2048. Use BOTH
-          origin and destination from the question.'
+        how: 'Start point as longitude,latitude. Coordinates as longitude,latitude (LONGITUDE FIRST). Coordinates
+          given in the question are latitude,longitude pairs: SWAP each pair. Example London (51.5074,-0.1278) becomes
+          -0.1278,51.5074; Paris (48.8566,2.3522) becomes 2.3522,48.8566. Place names: London -0.1278,51.5074; Paris
+          2.3522,48.8566; Berlin 13.4050,52.5200; New York -74.0060,40.7128; Los Angeles -118.2437,34.0522; Lagos
+          3.3792,6.5244; Abuja 7.4951,9.0579; Tokyo 139.6503,35.6762; Sydney 151.2093,-33.8688; San Francisco -122.4194,37.7749;
+          Chicago -87.6298,41.8781; Toronto -79.3832,43.6532; Dubai 55.2708,25.2048; Madrid -3.7038,40.4168; Rome
+          12.4964,41.9028; Amsterdam 4.9041,52.3676; Miami -80.1918,25.7617; Boston -71.0589,42.3601; Seattle -122.3321,47.6062;
+          Denver -104.9903,39.7392; Houston -95.3698,29.7604; Atlanta -84.3880,33.7490; Phoenix -112.0740,33.4484;
+          Detroit -83.0458,42.3314; Minneapolis -93.2650,44.9778; Portland -122.6765,45.5152; Las Vegas -115.1398,36.1699;
+          Nashville -86.7816,36.1627; Austin -97.7431,30.2672; Dallas -96.7970,32.7767; Philadelphia -75.1652,39.9526;
+          Washington DC -77.0369,38.9072; Vancouver -123.1207,49.2827; Montreal -73.5673,45.5017; Mexico City -99.1332,19.4326;
+          Sao Paulo -46.6333,-23.5405; Mumbai 72.8777,19.0760; Delhi 77.1025,28.7041; Singapore 103.8198,1.3521;
+          Hong Kong 114.1694,22.3193; Seoul 126.9780,37.5665; Johannesburg 28.0473,-26.2049; Cairo 31.2357,30.0444;
+          Nairobi 36.8219,-1.2921; Accra -0.1869,5.6037.'
+      destination_coords:
+        from: destination
+        how: 'End point as longitude,latitude. Coordinates as longitude,latitude (LONGITUDE FIRST). Coordinates
+          given in the question are latitude,longitude pairs: SWAP each pair. Example London (51.5074,-0.1278) becomes
+          -0.1278,51.5074; Paris (48.8566,2.3522) becomes 2.3522,48.8566. Place names: London -0.1278,51.5074; Paris
+          2.3522,48.8566; Berlin 13.4050,52.5200; New York -74.0060,40.7128; Los Angeles -118.2437,34.0522; Lagos
+          3.3792,6.5244; Abuja 7.4951,9.0579; Tokyo 139.6503,35.6762; Sydney 151.2093,-33.8688; San Francisco -122.4194,37.7749;
+          Chicago -87.6298,41.8781; Toronto -79.3832,43.6532; Dubai 55.2708,25.2048; Madrid -3.7038,40.4168; Rome
+          12.4964,41.9028; Amsterdam 4.9041,52.3676; Miami -80.1918,25.7617; Boston -71.0589,42.3601; Seattle -122.3321,47.6062;
+          Denver -104.9903,39.7392; Houston -95.3698,29.7604; Atlanta -84.3880,33.7490; Phoenix -112.0740,33.4484;
+          Detroit -83.0458,42.3314; Minneapolis -93.2650,44.9778; Portland -122.6765,45.5152; Las Vegas -115.1398,36.1699;
+          Nashville -86.7816,36.1627; Austin -97.7431,30.2672; Dallas -96.7970,32.7767; Philadelphia -75.1652,39.9526;
+          Washington DC -77.0369,38.9072; Vancouver -123.1207,49.2827; Montreal -73.5673,45.5017; Mexico City -99.1332,19.4326;
+          Sao Paulo -46.6333,-23.5405; Mumbai 72.8777,19.0760; Delhi 77.1025,28.7041; Singapore 103.8198,1.3521;
+          Hong Kong 114.1694,22.3193; Seoul 126.9780,37.5665; Johannesburg 28.0473,-26.2049; Cairo 31.2357,30.0444;
+          Nairobi 36.8219,-1.2921; Accra -0.1869,5.6037.'
       overview:
         from: const
         value: 'false'
@@ -69,9 +125,12 @@ intent_mapping:
 input_schema:
   type: object
   required:
-  - coords
+  - origin_coords
+  - destination_coords
   properties:
-    coords:
+    origin_coords:
+      type: string
+    destination_coords:
       type: string
     overview:
       type: string

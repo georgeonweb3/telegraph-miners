@@ -2,10 +2,9 @@ version: '1'
 kind: miner
 slug: agbe-btc-blockstream
 protocol: generic
-name: Agbe Ethereum Wallet Balance & Tx (Blockscout)
-description: Ethereum wallet balance and transaction lookup from Blockscout (no key). Address endpoint returns coin_balance
-  in wei; balance ETH = coin_balance / 1000000000000000000. Tx endpoint returns block_number, status, from/to hashes
-  and value in wei. Small JSON, Ethereum mainnet.
+name: Agbe Ethereum Wallet Balance (Blockscout)
+description: Ethereum wallet balance from Blockscout (no key). Address endpoint returns coin_balance in wei; balance
+  ETH = coin_balance / 1000000000000000000. Small JSON, Ethereum mainnet native coin.
 base_url: https://eth.blockscout.com
 docs:
   website: https://eth.blockscout.com
@@ -29,23 +28,6 @@ endpoints:
         intents:
         - '*'
         description: Ethereum 0x address, 42 characters, exactly as given.
-- path: /api/v2/transactions
-  external_path: /api/v2/transactions/{hash}
-  method: GET
-  description: Look up one Ethereum transaction by its 0x 64-hex hash. Returns hash, block_number (decimal), status
-    (ok or error), result, from.hash, to.hash, value in wei as a string, timestamp. block_number is block_number
-    exactly. value_eth = value / 1000000000000000000. status confirmed when block_number is present. 404 means the
-    tx is not on Ethereum mainnet.
-  intents:
-  - ONCHAIN_TX_LOOKUP_GENERAL
-  params:
-    path:
-      required:
-      - name: hash
-        type: string
-        intents:
-        - '*'
-        description: 0x-prefixed 64-hex Ethereum transaction hash.
 intent_mapping:
   WALLET_BALANCE_CHECK_GENERAL:
     endpoint: /api/v2/addresses
@@ -65,28 +47,6 @@ intent_mapping:
       token_symbol:
         path: hash
         how: Always ETH.
-  ONCHAIN_TX_LOOKUP_GENERAL:
-    endpoint: /api/v2/transactions
-    input:
-      hash:
-        from: tx_hash
-        how: 0x-prefixed 64-hex Ethereum tx hash exactly as given.
-    output:
-      tx_hash:
-        path: hash
-      status:
-        path: status
-        how: confirmed when block_number present; ok means success.
-      from:
-        path: from.hash
-      to:
-        path: to.hash
-      block_number:
-        path: block_number
-        how: Decimal block height exactly as returned.
-      value_eth:
-        path: value
-        how: Wei divided by 1000000000000000000, whole ETH.
 input_schema:
   type: object
   properties:
@@ -108,7 +68,6 @@ output_schema:
 semantics:
   supported_intents:
   - WALLET_BALANCE_CHECK_GENERAL
-  - ONCHAIN_TX_LOOKUP_GENERAL
 limitations:
 - code: RATE_LIMIT
   message: 'Blockscout public API: keep under 2 requests per second.'

@@ -115,13 +115,7 @@ intent_mapping:
       translation:
         path: '0'
         how: Concatenate the first item of every segment in element [0], in order. That concatenated text alone
-          is the translation, no explanation.
-      target_language:
-        path: '0'
-        how: Name of the language translated into.
-      source_language:
-        path: '1'
-        how: Detected source language code, element [1] of the response.
+          is the translation, no explanation, no quotes.
       brief:
         path: '0'
         how: The translation itself if at most 80 characters, otherwise its first 80 characters.

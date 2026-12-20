@@ -2,23 +2,23 @@ version: '1'
 kind: miner
 slug: agbe-europepmc
 protocol: generic
-name: Agbe Academic Search (Crossref)
-description: Scholarly literature search across all fields from Crossref (no key). Call /works with query keywords,
-  rows=3 and select=title,DOI,published; returns message.total-results and message.items[] with title and DOI, verbatim
-  bibliographic records. Covers physics, CS, medicine and every other field.
-base_url: https://api.crossref.org
+name: Agbe Academic Search (Europe PMC)
+description: Scholarly literature search from Europe PMC (no key, 40M+ life-science and biomedical records). Call
+  /search with query keywords, format=json, pageSize=3, resultType=lite; returns hitCount and resultList.result[]
+  with title, doi, pubYear and authorString, verbatim bibliographic records.
+base_url: https://www.ebi.ac.uk
 docs:
-  website: https://www.crossref.org
-  documentation: https://api.crossref.org/swagger-ui/index.html
+  website: https://europepmc.org
+  documentation: https://europepmc.org/RestfulWebService
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /works
-  external_path: /works
+- path: /search
+  external_path: /europepmc/webservices/rest/search
   method: GET
-  description: Search scholarly papers. query is topic keywords (e.g. CRISPR gene editing, quantum computing, Alzheimer
-    biomarkers), rows=3, select=title,DOI,published. Returns message.total-results (total matching works) and message.items,
-    top works in relevance order, each with title (a list, first element is the title), DOI and published date-parts.
-    Answer naming the returned papers with DOIs and years. Never invent a title or DOI.
+  description: Search scholarly papers. query is topic keywords (e.g. CRISPR gene editing, Alzheimer biomarkers,
+    quantum biology), format=json, pageSize=3, resultType=lite. Returns hitCount (total matching papers) and resultList.result,
+    top papers in relevance order, each with title, doi, pubYear, authorString. Answer naming the returned papers
+    with DOIs and years. Never invent a title or DOI.
   intents:
   - ACADEMIC_SEARCH_GENERAL
   params:
@@ -29,46 +29,54 @@ endpoints:
         intents:
         - '*'
         description: Topic keywords, short phrase, not a full question.
-      - name: rows
+      - name: format
+        type: string
+        intents:
+        - '*'
+        description: Always json.
+      - name: pageSize
         type: integer
         intents:
         - '*'
         description: Always 3.
-      - name: select
+      - name: resultType
         type: string
         intents:
         - '*'
-        description: Always title,DOI,published
+        description: Always lite.
 intent_mapping:
   ACADEMIC_SEARCH_GENERAL:
-    endpoint: /works
+    endpoint: /search
     input:
       query:
         from: query
         how: Topic keywords, e.g. CRISPR gene editing.
-      rows:
+      format:
+        from: const
+        value: json
+      pageSize:
         from: const
         value: 3
-      select:
+      resultType:
         from: const
-        value: title,DOI,published
+        value: lite
     output:
       answer:
-        path: message.items
-        how: Written answer naming each returned paper by its title (first element of title list), DOI and published
-          year, plus the total-results count. Only papers in the located items.
+        path: resultList.result
+        how: Written answer naming each returned paper by title, DOI and pubYear, plus the hitCount total. Only
+          papers in the located result list.
       paper_titles:
-        path: message.items
-        how: First element of each item title list, relevance order, verbatim.
+        path: resultList.result
+        how: Title of each result, relevance order, verbatim.
       dois:
-        path: message.items
-        how: DOI of each item, same order as titles.
+        path: resultList.result
+        how: doi of each result, same order as titles; omit results without a doi from this list only.
       total_matches:
-        path: message
-        how: 'The total-results number inside message: total matching works.'
+        path: hitCount
+        how: Total matching papers.
       brief:
-        path: message
-        how: One plain sentence of at most 80 characters stating how many works match the topic.
+        path: hitCount
+        how: One plain sentence of at most 80 characters stating how many papers match the topic.
 input_schema:
   type: object
   required:
@@ -79,15 +87,17 @@ input_schema:
 output_schema:
   type: object
   properties:
-    message:
+    hitCount:
+      type: integer
+    resultList:
       type: object
-      description: total-results and items[] with title, DOI, published.
+      description: result[] with title, doi, pubYear, authorString.
 semantics:
   supported_intents:
   - ACADEMIC_SEARCH_GENERAL
 limitations:
 - code: RATE_LIMIT
-  message: 'Crossref public API: keep under 3 requests per second.'
+  message: 'Europe PMC public API: keep under 3 requests per second.'
   property: rate
   value_num: 3
   window_seconds: 1

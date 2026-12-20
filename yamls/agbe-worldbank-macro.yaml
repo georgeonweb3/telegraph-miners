@@ -19,10 +19,9 @@ endpoints:
   description: Unemployment rate (percent of total labour force, World Bank SL.UEM.TOTL.ZS) for one country. country
     path segment is ISO code (US, GB, DE, FR, JP, NG, IN, BR, CA, AU, ZA, KE, ES, IT, MX, KR, CN, RU, TR, PL, NL,
     SE, CH, NO, DK, IE, PT, GR, CZ, HU, AR, CL, CO, PE, EG, MA, GH, ET, ID, TH, VN, PH, MY, SG, NZ, PK, BD, LK,
-    UA, RO, IL, SA, AE, QA, KW). format=json, per_page=10, date is the exact year asked or 2019:2026 for latest.
-    Returns [meta, [entries newest first]] each with date and value. rate_pct is the value for the year asked, or
-    the first non-null value for latest, in percent (US 2025 = 4.198). Never report null as zero, never pick a different
-    year than asked.
+    UA, RO, IL, SA, AE, QA, KW). format=json, mrv=10 (10 most recent years). Returns [meta, [entries newest first]]
+    each with date and value. rate_pct is the value for the year asked, or the first non-null value for latest,
+    in percent (US 2025 = 4.198). Never report null as zero, never pick a different year than asked.
   intents:
   - MACRO_ECONOMIC_INDICATOR_GENERAL
   params:
@@ -40,16 +39,11 @@ endpoints:
         intents:
         - '*'
         description: Always exactly json.
-      - name: per_page
+      - name: mrv
         type: integer
         intents:
         - '*'
         description: Always 10.
-      - name: date
-        type: string
-        intents:
-        - '*'
-        description: 'Year filter: the exact year asked (e.g. 2024), or 2019:2026 for latest.'
 input_schema:
   type: object
   required:
@@ -59,7 +53,7 @@ input_schema:
       type: string
     format:
       type: string
-    per_page:
+    mrv:
       type: integer
 output_schema:
   type: object
@@ -92,12 +86,9 @@ intent_mapping:
       format:
         from: const
         value: json
-      per_page:
+      mrv:
         from: const
         value: 10
-      date:
-        from: year
-        how: Exact year asked as YYYY; if no year, 2019:2026.
     output:
       rate_pct:
         path: '1'

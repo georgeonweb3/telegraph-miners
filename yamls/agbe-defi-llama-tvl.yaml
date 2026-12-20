@@ -48,8 +48,6 @@ output_schema:
 semantics:
   supported_intents:
   - TVL_LOOKUP_GENERAL
-  signal_mapping:
-    label_field: tvl_usd
 limitations:
 - code: RATE_LIMIT
   message: 'DeFiLlama public API: keep under 2 requests per second.'
@@ -60,3 +58,21 @@ cache_ttl_sec: 300
 rate_limit_per_sec: 2
 circuit_threshold: 5
 circuit_cooldown_seconds: 60
+intent_mapping:
+  TVL_LOOKUP_GENERAL:
+    endpoint: /tvl
+    input:
+      slug:
+        from: protocol
+        how: 'DeFiLlama protocol slug, lower case hyphenated: Aave -> aave, Uniswap -> uniswap, Lido -> lido, MakerDAO/Sky
+          -> makerdao, Curve -> curve-dex, Compound -> compound, EigenLayer -> eigenlayer, Pendle -> pendle, Aave
+          V3 -> aave-v3, Morpho -> morpho, Ethena -> ethena, Spark -> spark, Balancer -> balancer, PancakeSwap ->
+          pancakeswap-amm, GMX -> gmx, Jupiter -> jupiter, Raydium -> raydium, Marinade -> marinade, Jito -> jito.'
+    output:
+      protocol_or_chain:
+        path: $
+        how: Name of the protocol asked about.
+      tvl_usd:
+        path: $
+        how: 'The whole response body is a single plain number: current TVL in US dollars, exactly as returned,
+          unrounded. Do not divide by 1e9, do not round to billions.'

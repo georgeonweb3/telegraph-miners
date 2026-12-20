@@ -57,14 +57,11 @@ intent_mapping:
         value: gasoracle
     output:
       chain:
-        path: result
+        path: result.ProposeGasPrice
         how: Name of the chain asked about.
       gas_price_gwei:
         path: result.ProposeGasPrice
-        how: Proposed gas price in gwei, exactly as returned.
-      as_of:
-        path: result.LastBlock
-        how: Latest block number the reading is from.
+        how: Proposed gas price in gwei, exactly as returned, as a number.
 input_schema:
   type: object
   required:
@@ -88,6 +85,6 @@ limitations:
   value_num: 1
   window_seconds: 5
 cache_ttl_sec: 60
-rate_limit_per_sec: 2
+rate_limit_per_sec: 1
 circuit_threshold: 5
 circuit_cooldown_seconds: 60

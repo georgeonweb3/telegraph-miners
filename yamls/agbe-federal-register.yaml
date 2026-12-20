@@ -2,10 +2,10 @@ version: '1'
 kind: miner
 slug: agbe-federal-register
 protocol: generic
-name: Agbe US Federal Register Monitor
-description: US federal regulatory document monitoring from the official Federal Register API (no key). Search by
-  term with a publication-date floor for the requested period; returns count of matching documents in that period
-  and the newest results with title, type, publication_date and html_url.
+name: Agbe US Federal Register Research
+description: US federal regulatory document research from the official Federal Register API (no key). Search by
+  topic keywords; returns count of matching documents and the newest results with title, type, publication_date
+  and html_url, citable primary sources.
 base_url: https://www.federalregister.gov
 docs:
   website: https://www.federalregister.gov
@@ -15,14 +15,13 @@ endpoints:
 - path: /api/v1/documents.json
   external_path: /api/v1/documents.json
   method: GET
-  description: Search US Federal Register documents (rules, proposed rules, notices) for a company, product or concern
-    in a period. conditions[term] is short keywords (e.g. stablecoin, climate disclosure, PFAS, or a company name).
-    conditions[publication_date][gte] is the period start date YYYY-MM-DD (last 12 months = today minus 12 months;
-    last 6 months = minus 6; last 30 days = minus 30 days; last year = minus 12 months). per_page=3, order=newest,
-    fields[] repeated for title, publication_date, html_url, type. Returns count (documents matching in the period;
-    10000 means at least 10000) and results newest first. filing_count is count. Only report documents in results.
+  description: Research a topic in US Federal Register documents (rules, proposed rules, notices). conditions[term]
+    is short topic keywords extracted from the question (e.g. stablecoin regulation, PFAS drinking water, climate
+    disclosure), not the whole question. per_page=3, order=newest. Returns count (matching documents) and results
+    newest first with title, type, publication_date, html_url. Answer in one paragraph citing the returned documents
+    by title and date; sources are their html_url values. Only report documents in results.
   intents:
-  - REGULATORY_FILING_MONITOR_GENERAL
+  - RESEARCH_QUERY_GENERAL
   params:
     query:
       required:
@@ -30,12 +29,7 @@ endpoints:
         type: string
         intents:
         - '*'
-        description: Short search keywords naming the company, product or concern. No period words.
-      - name: conditions[publication_date][gte]
-        type: string
-        intents:
-        - '*'
-        description: Period start date YYYY-MM-DD computed from the requested period.
+        description: Short topic keywords extracted from the question.
       - name: per_page
         type: integer
         intents:
@@ -46,44 +40,34 @@ endpoints:
         intents:
         - '*'
         description: Always newest.
-      - name: fields[]
-        type: string
-        intents:
-        - '*'
-        description: Repeat fields[] for title, publication_date, html_url, type.
 intent_mapping:
-  REGULATORY_FILING_MONITOR_GENERAL:
+  RESEARCH_QUERY_GENERAL:
     endpoint: /api/v1/documents.json
     input:
       conditions[term]:
-        from: entity
-        how: Short keywords naming the company, product or concern. Leave the period out.
-      conditions[publication_date][gte]:
-        from: period
-        how: 'Start date of the period as YYYY-MM-DD: last 12 months or last year = 12 months before today; last
-          6 months = 6 months before; last 90 days = 90 days before; last 30 days = 30 days before.'
+        from: question
+        how: Short topic keywords extracted from the research question, e.g. stablecoin regulation. Not the whole
+          question sentence.
       per_page:
         from: const
         value: 3
       order:
         from: const
         value: newest
-      fields[]:
-        from: const
-        value: title
     output:
-      entity:
-        path: description
-        how: Name the company, product or concern searched.
-      filing_count:
+      answer:
+        path: results
+        how: One paragraph answering the question from the returned Federal Register documents, naming each by title,
+          type and publication_date, plus the count of matching documents. Only facts in the located results.
+      source_count:
         path: count
-        how: Documents matching in the period; 10000 means at least 10000.
-      filings:
+        how: Number of matching Federal Register documents.
+      sources:
         path: results
-        how: Titles of newest documents with type and publication_date, newest first.
-      urls:
-        path: results
-        how: html_url of each result, same order as filings.
+        how: html_url of each result, in order.
+      brief:
+        path: count
+        how: One plain sentence of at most 80 characters summarising how many documents match and on what topic.
 input_schema:
   type: object
   required:
@@ -101,7 +85,9 @@ output_schema:
       description: title, type, publication_date, html_url.
 semantics:
   supported_intents:
-  - REGULATORY_FILING_MONITOR_GENERAL
+  - RESEARCH_QUERY_GENERAL
+  signal_mapping:
+    label_field: results
 limitations:
 - code: RATE_LIMIT
   message: 'Federal Register API: keep under 2 requests per second.'
