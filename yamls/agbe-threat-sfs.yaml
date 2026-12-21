@@ -1,0 +1,79 @@
+version: '1'
+kind: miner
+slug: agbe-threat-sfs
+protocol: generic
+name: Agbe Threat Indicator (StopForumSpam)
+description: 'Threat-intelligence indicator check from StopForumSpam (no key): whether an IP is reported for spam/abuse,
+  with frequency, last-seen, Tor-exit flag and confidence.'
+base_url: https://api.stopforumspam.org
+docs:
+  website: https://www.stopforumspam.com
+  documentation: https://www.stopforumspam.com/usage
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /api
+  external_path: /api
+  method: GET
+  description: Check one IP indicator against StopForumSpam abuse reports. Call with ip set to the bare IPv4 address
+    (e.g. 185.220.101.4 or 8.8.8.8) and json as an empty flag. Returns ip.appears (1 if reported, 0 if not), ip.frequency,
+    ip.lastseen, ip.torexit and ip.confidence. malicious is true exactly when ip.appears is 1. A domain indicator
+    cannot be checked here; say so instead of guessing.
+  params:
+    query:
+      required:
+      - name: ip
+        type: string
+        intents:
+        - '*'
+        description: Bare IPv4 address exactly as given, e.g. 185.220.101.4.
+      - name: json
+        type: string
+        intents:
+        - '*'
+        description: Always empty flag for JSON output.
+  intents:
+  - THREAT_INTELLIGENCE_INDICATOR
+intent_mapping:
+  THREAT_INTELLIGENCE_INDICATOR:
+    endpoint: /api
+    input:
+      ip:
+        from: indicator
+        how: Bare IPv4 address exactly as given; strip any scheme, port or path.
+      json:
+        from: const
+        value: ''
+    output:
+      malicious:
+        path: ip.appears
+        how: true exactly when ip.appears is 1; false when ip.appears is 0. Name frequency, lastseen and torexit
+          when present.
+input_schema:
+  type: object
+  required:
+  - ip
+  - json
+  properties:
+    ip:
+      type: string
+    json:
+      type: string
+output_schema:
+  type: object
+  properties:
+    malicious:
+      type: boolean
+      description: true iff ip.appears is 1 in StopForumSpam reports.
+semantics:
+  supported_intents:
+  - THREAT_INTELLIGENCE_INDICATOR
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 2 request(s) per second to this free public API.
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 3600
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

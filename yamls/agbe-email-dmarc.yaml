@@ -1,0 +1,81 @@
+version: '1'
+kind: miner
+slug: agbe-email-dmarc
+protocol: generic
+name: Agbe Email Security DMARC (Google DNS)
+description: 'DMARC record check for a domain via Google Public DNS (no key): TXT lookup on _dmarc.<domain> returns
+  Status and the v=DMARC1 policy record when present.'
+base_url: https://dns.google
+docs:
+  website: https://dns.google
+  documentation: https://developers.google.com/speed/public-dns/docs/doh/json
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /resolve
+  external_path: /resolve
+  method: GET
+  description: DMARC TXT lookup for one email domain. Call with name set to _dmarc. plus the domain (e.g. _dmarc.google.com)
+    and type=TXT. Returns Status (0 is NOERROR) and Answer with the v=DMARC1 record and its p= policy (none, quarantine
+    or reject) when present. lookup_ok is true exactly when Status is 0. No Answer means no DMARC record published;
+    say that plainly, it is a spoofing-risk gap.
+  params:
+    query:
+      required:
+      - name: name
+        type: string
+        intents:
+        - '*'
+        description: _dmarc. plus the bare domain, e.g. _dmarc.google.com.
+      - name: type
+        type: string
+        intents:
+        - '*'
+        description: Always TXT.
+  intents:
+  - EMAIL_SECURITY_GENERAL
+intent_mapping:
+  EMAIL_SECURITY_GENERAL:
+    endpoint: /resolve
+    input:
+      name:
+        from: domain
+        how: _dmarc. prefix plus the bare domain exactly as given, no scheme.
+      type:
+        from: const
+        value: TXT
+    output:
+      lookup_ok:
+        path: Status
+        how: true exactly when Status is 0 (NOERROR); false for any other Status.
+      answer:
+        path: Answer
+        how: DMARC record text and p= policy when present; no Answer = no DMARC published.
+input_schema:
+  type: object
+  required:
+  - name
+  - type
+  properties:
+    name:
+      type: string
+    type:
+      type: string
+output_schema:
+  type: object
+  properties:
+    lookup_ok:
+      type: boolean
+      description: true iff DNS Status is 0.
+semantics:
+  supported_intents:
+  - EMAIL_SECURITY_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 2 request(s) per second to this free public API.
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 3600
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

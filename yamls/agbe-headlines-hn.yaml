@@ -1,0 +1,95 @@
+version: '1'
+kind: miner
+slug: agbe-headlines-hn
+protocol: generic
+name: Agbe Cyber Headlines (Hacker News)
+description: 'Latest headlines for a topic from Hacker News Algolia search (no key), newest first: hits carry title,
+  url and created_at. Built for cyber-incident topic tracking.'
+base_url: https://hn.algolia.com
+docs:
+  website: https://hn.algolia.com/api
+  documentation: https://hn.algolia.com/api
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /api/v1/search_by_date
+  external_path: /api/v1/search_by_date
+  method: GET
+  description: Latest story headlines for a topic, newest first. Call with query set to the topic words (e.g. Australia
+    cyber attack), tags=story, hitsPerPage=3. Returns hits with title, url, created_at. top_headline is hits.0.title
+    exactly as written; headlines are the hit titles in order; urls are the hit urls in the same order. These are
+    Hacker News submissions, not verified incident facts.
+  params:
+    query:
+      required:
+      - name: query
+        type: string
+        intents:
+        - '*'
+        description: Topic words exactly, e.g. Australia cyber attack.
+      - name: tags
+        type: string
+        intents:
+        - '*'
+        description: Always story.
+      - name: hitsPerPage
+        type: string
+        intents:
+        - '*'
+        description: Always 3.
+  intents:
+  - NEWS_HEADLINES_GENERAL
+intent_mapping:
+  NEWS_HEADLINES_GENERAL:
+    endpoint: /api/v1/search_by_date
+    input:
+      query:
+        from: topic
+        how: Topic words exactly as given.
+      tags:
+        from: const
+        value: story
+      hitsPerPage:
+        from: const
+        value: '3'
+    output:
+      top_headline:
+        path: hits.0.title
+        how: First hit title exactly as written.
+      headlines:
+        path: hits
+        how: Hit titles in order.
+      urls:
+        path: hits
+        how: Hit urls in the same order as headlines.
+input_schema:
+  type: object
+  required:
+  - hitsPerPage
+  - query
+  - tags
+  properties:
+    query:
+      type: string
+    tags:
+      type: string
+    hitsPerPage:
+      type: string
+output_schema:
+  type: object
+  properties:
+    top_headline:
+      type: string
+      description: hits.0.title exactly.
+semantics:
+  supported_intents:
+  - NEWS_HEADLINES_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 2 request(s) per second to this free public API.
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 3600
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

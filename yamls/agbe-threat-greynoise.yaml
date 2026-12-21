@@ -1,0 +1,71 @@
+version: '1'
+kind: miner
+slug: agbe-threat-greynoise
+protocol: generic
+name: Agbe IP Reputation (GreyNoise)
+description: 'Malicious-IP reputation from GreyNoise community API (no key): noise/riot flags and classification
+  (malicious, benign or unknown) for an IP seen scanning the internet.'
+base_url: https://api.greynoise.io
+docs:
+  website: https://www.greynoise.io
+  documentation: https://docs.greynoise.io/reference/get_v3-community-ip
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /v3/community
+  external_path: /v3/community/{ip}
+  method: GET
+  description: Reputation for one public IP. The ip path segment is the bare IPv4 address. Returns noise (seen scanning),
+    riot (known benign service), classification (malicious, benign or unknown), name and last_seen; an IP not observed
+    returns noise false with message IP not observed scanning the internet. Answer with classification exactly,
+    plus noise and riot flags. Not observed is not proof of safety.
+  params:
+    path:
+      required:
+      - name: ip
+        type: string
+        intents:
+        - '*'
+        description: Bare IPv4 address, e.g. 185.220.101.4.
+  intents:
+  - THREAT_IP_REPUTATION_GENERAL
+intent_mapping:
+  THREAT_IP_REPUTATION_GENERAL:
+    endpoint: /v3/community
+    input:
+      ip:
+        from: question
+        how: Bare IPv4 address exactly as given.
+    output:
+      answer:
+        path: classification
+        how: State classification exactly (malicious/benign/unknown or not observed), with noise and riot flags
+          and last_seen.
+      brief:
+        path: classification
+        how: 'One plain sentence of at most 80 characters: IP classification and noise flag.'
+input_schema:
+  type: object
+  required:
+  - ip
+  properties:
+    ip:
+      type: string
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: GreyNoise classification with noise/riot flags, exactly as returned.
+semantics:
+  supported_intents:
+  - THREAT_IP_REPUTATION_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 2 request(s) per second to this free public API.
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 3600
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

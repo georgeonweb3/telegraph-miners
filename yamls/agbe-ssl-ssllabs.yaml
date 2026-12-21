@@ -1,0 +1,90 @@
+version: '1'
+kind: miner
+slug: agbe-ssl-ssllabs
+protocol: generic
+name: Agbe TLS Certificate Check (SSL Labs)
+description: 'TLS certificate validity for a host from SSL Labs cached analysis (no key): endpoint grade and gradeTrustIgnored;
+  equal grades mean the certificate chain is trusted.'
+base_url: https://api.ssllabs.com
+docs:
+  website: https://www.ssllabs.com/ssltest/
+  documentation: https://github.com/ssllabs/ssllabs-scan/blob/master/ssllabs-api-docs-v3.md
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /api/v3/analyze
+  external_path: /api/v3/analyze
+  method: GET
+  description: 'Cached TLS analysis for one host. Call with host set to the bare hostname (e.g. google.com or expired.badssl.com),
+    fromCache=on, maxAge=24. Returns status and endpoints with grade and gradeTrustIgnored. certificate_valid is
+    true only when an endpoint grade exists and equals gradeTrustIgnored (trusted chain); when grade is absent,
+    status is not READY, or the grades differ, the certificate is not proven valid and trusted: answer false and
+    say why.'
+  params:
+    query:
+      required:
+      - name: host
+        type: string
+        intents:
+        - '*'
+        description: Bare hostname, e.g. google.com. No scheme or path.
+      - name: fromCache
+        type: string
+        intents:
+        - '*'
+        description: Always on.
+      - name: maxAge
+        type: string
+        intents:
+        - '*'
+        description: Always 24.
+  intents:
+  - SSL_VERIFICATION_CERT
+intent_mapping:
+  SSL_VERIFICATION_CERT:
+    endpoint: /api/v3/analyze
+    input:
+      host:
+        from: host
+        how: Bare hostname exactly as given, strip scheme and path.
+      fromCache:
+        from: const
+        value: 'on'
+      maxAge:
+        from: const
+        value: '24'
+    output:
+      certificate_valid:
+        path: endpoints.0.grade
+        how: true only when endpoints.0.grade exists and equals endpoints.0.gradeTrustIgnored; otherwise false.
+input_schema:
+  type: object
+  required:
+  - fromCache
+  - host
+  - maxAge
+  properties:
+    host:
+      type: string
+    fromCache:
+      type: string
+    maxAge:
+      type: string
+output_schema:
+  type: object
+  properties:
+    certificate_valid:
+      type: boolean
+      description: true iff endpoint grade exists and equals gradeTrustIgnored.
+semantics:
+  supported_intents:
+  - SSL_VERIFICATION_CERT
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 1 request(s) per second to this free public API.
+  property: rate
+  value_num: 1
+  window_seconds: 1
+cache_ttl_sec: 86400
+rate_limit_per_sec: 1
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

@@ -1,0 +1,103 @@
+version: '1'
+kind: miner
+slug: agbe-security-depsdev
+protocol: generic
+name: Agbe Package Security Review (deps.dev)
+description: 'Known-vulnerability review of one package version from deps.dev (no key): advisoryKeys lists every
+  GHSA/PYSEC advisory affecting that exact version; the count is the finding.'
+base_url: https://api.deps.dev
+docs:
+  website: https://deps.dev
+  documentation: https://docs.deps.dev/api/v3/
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /v3/systems
+  external_path: /v3/systems/{system}/packages/{package}/versions/{version}
+  method: GET
+  description: 'Review one exact package version for known vulnerabilities. Path segments: system is the ecosystem
+    lower case (npm, pypi, go, maven, cargo, nuget), package is the package name, version is the exact version,
+    e.g. npm / lodash / 4.17.20 returns 4 advisoryKeys. vulnerability_count is the number of entries in advisoryKeys;
+    issues are those advisory ids; verdict is Insecure when count is above 0, Secure only when advisoryKeys is empty
+    for that exact version. Never claim a whole package is safe from one version.'
+  params:
+    path:
+      required:
+      - name: system
+        type: string
+        intents:
+        - '*'
+        description: 'Ecosystem lower case: npm, pypi, go, maven, cargo or nuget.'
+      - name: package
+        type: string
+        intents:
+        - '*'
+        description: Package name exactly, e.g. lodash.
+      - name: version
+        type: string
+        intents:
+        - '*'
+        description: Exact version, e.g. 4.17.20.
+  intents:
+  - SECURITY_REVIEW_GENERAL
+intent_mapping:
+  SECURITY_REVIEW_GENERAL:
+    endpoint: /v3/systems
+    input:
+      system:
+        from: target
+        how: Ecosystem named in the target, lower case (npm/pypi/go/maven/cargo/nuget); default npm only if a JS
+          package is named.
+      package:
+        from: target
+        how: Package name exactly as given.
+      version:
+        from: target
+        how: Exact version named in the target; if none is named, do not guess a version.
+    output:
+      vulnerability_count:
+        path: advisoryKeys
+        how: Count of advisoryKeys entries for this exact version.
+      verdict:
+        path: advisoryKeys
+        how: Insecure when advisoryKeys is non-empty; Secure only when empty.
+      issues:
+        path: advisoryKeys
+        how: Advisory ids from advisoryKeys, in order.
+      summary:
+        path: advisoryKeys
+        how: 'One sentence: package, version and how many known advisories affect it.'
+input_schema:
+  type: object
+  required:
+  - package
+  - system
+  - version
+  properties:
+    system:
+      type: string
+    package:
+      type: string
+    version:
+      type: string
+output_schema:
+  type: object
+  properties:
+    vulnerability_count:
+      type: number
+      description: Number of advisoryKeys for the exact version.
+    verdict:
+      type: string
+      description: Insecure if count above 0, else Secure.
+semantics:
+  supported_intents:
+  - SECURITY_REVIEW_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 2 request(s) per second to this free public API.
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 3600
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
