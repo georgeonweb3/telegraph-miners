@@ -2,76 +2,124 @@ version: '1'
 kind: miner
 slug: agbe-launch-library
 protocol: generic
-name: Agbe Rocket Launches (Launch Library)
-description: 'Upcoming orbital rocket launches from Launch Library 2 (no key): launch name, provider, window start
-  and status for the next missions.'
-base_url: https://ll.thespacedevs.com
+name: Agbe Event Outcome (Wikipedia Search)
+description: 'Event outcome resolution from Wikipedia search (no key): whether the named event happened/passed/won,
+  judged only from returned snippets.'
+base_url: https://en.wikipedia.org
 docs:
   website: https://thespacedevs.com/llapi
   documentation: https://ll.thespacedevs.com/docs/
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /2.2.0/launch/upcoming/
-  external_path: /2.2.0/launch/upcoming/
+- path: /w/api.php
+  external_path: /w/api.php
   method: GET
-  description: Next upcoming rocket launches worldwide. Call with limit=5, mode=list. Returns count and results[]
-    each with name, window_start, window_end, status.name and launch_service_provider.name. Answer listing the next
-    launches in order with provider, window_start and status exactly as returned. Schedules slip; report the window
-    as scheduled, not guaranteed.
+  description: Search Wikipedia for the event. action=query, list=search, srsearch=short event keywords, format=json,
+    srlimit=5. Returns query.search[] title/snippet. Decide outcome yes/no/unresolved and resolved_yes true only
+    if snippets clearly show it happened/passed/won; false if clearly not; unresolved outcome with resolved_yes
+    false if snippets do not settle it. Name winner and resolved_at only if in snippets.
   intents:
   - EVENT_OUTCOME_RESOLUTION_GENERAL
   params:
     query:
       required:
-      - name: limit
+      - name: action
+        type: string
+        intents:
+        - '*'
+        description: Always query.
+      - name: list
+        type: string
+        intents:
+        - '*'
+        description: Always search.
+      - name: srsearch
+        type: string
+        intents:
+        - '*'
+        description: Short event keywords.
+      - name: format
+        type: string
+        intents:
+        - '*'
+        description: Always json.
+      - name: srlimit
         type: integer
         intents:
         - '*'
         description: Always 5.
-      - name: mode
-        type: string
-        intents:
-        - '*'
-        description: Always list.
 intent_mapping:
   EVENT_OUTCOME_RESOLUTION_GENERAL:
-    endpoint: /2.2.0/launch/upcoming/
+    endpoint: /w/api.php
     input:
-      limit:
+      action:
+        from: const
+        value: query
+      list:
+        from: const
+        value: search
+      srsearch:
+        from: event
+        how: Short event keywords only.
+      format:
+        from: const
+        value: json
+      srlimit:
         from: const
         value: 5
-      mode:
-        from: const
-        value: list
     output:
-      answer:
-        path: results
-        how: 'List next launches: name, launch_service_provider.name, window_start and status.name in order.'
-      source_count:
-        path: results
-        how: Number of source records returned for the answer.
+      event:
+        path: query.search
+        how: The event as asked.
+      outcome:
+        path: query.search
+        how: Exactly one of yes, no, unresolved, judged from snippets only.
+      resolved_yes:
+        path: query.search
+        how: true only if outcome is yes; otherwise false. As a boolean.
+      winner:
+        path: query.search
+        how: Winner name if in snippets, else empty.
+      resolved_at:
+        path: query.search
+        how: Date outcome settled if in snippets, else empty.
       sources:
-        path: results
-        how: Cite https://thespacedevs.com/llapi as the source URL.
-      brief:
-        path: count
-        how: One plain sentence of at most 80 characters naming the next scheduled launch.
+        path: query.search
+        how: 'One URL per article: https://en.wikipedia.org/wiki/ plus title with underscores.'
 input_schema:
   type: object
   required:
-  - limit
-  - mode
+  - action
+  - list
+  - srsearch
+  - format
+  - srlimit
   properties:
-    limit:
-      type: integer
-    mode:
+    action:
       type: string
+    list:
+      type: string
+    srsearch:
+      type: string
+    format:
+      type: string
+    srlimit:
+      type: integer
 output_schema:
   type: object
   properties:
-    answer:
+    event:
       type: string
-      description: 'List next launches: name, launch_service_provider.name, window_start and status.name in order.'
+    outcome:
+      type: string
+    resolved_yes:
+      type: boolean
+    winner:
+      type: string
+    resolved_at:
+      type: string
+    sources:
+      type: array
 semantics:
   supported_intents:
   - EVENT_OUTCOME_RESOLUTION_GENERAL

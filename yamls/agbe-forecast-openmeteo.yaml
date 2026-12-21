@@ -19,7 +19,8 @@ endpoints:
     Nairobi -1.29,36.82; Accra 5.60,-0.19; Johannesburg -26.20,28.05), daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,
     forecast_days=3, timezone=auto. Returns daily.time[], daily.temperature_2m_max[], daily.temperature_2m_min[]
     in degrees Celsius and daily.precipitation_probability_max[] in percent, aligned by index. Report each date
-    with its max, min and rain probability exactly as returned.
+    with its max, min and rain probability exactly as returned. daily also includes weather_code (WMO code) aligned
+    by index. Report temp_max_c/temp_min_c/precipitation_probability_pct for the day asked (index 0 today, 1 tomorrow).
   intents:
   - WEATHER_FORECAST_GENERAL
   params:
@@ -64,7 +65,7 @@ intent_mapping:
           Paris 2.35, Dubai 55.27, Nairobi 36.82, Accra -0.19, Johannesburg 28.05; otherwise best-known longitude.'
       daily:
         from: const
-        value: temperature_2m_max,temperature_2m_min,precipitation_probability_max
+        value: temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code
       forecast_days:
         from: const
         value: 3
@@ -72,19 +73,26 @@ intent_mapping:
         from: const
         value: auto
     output:
-      answer:
-        path: daily
-        how: For each daily.time date give temperature_2m_max, temperature_2m_min (Celsius) and precipitation_probability_max
-          percent, aligned by index.
-      source_count:
-        path: daily
-        how: Number of source records returned for the answer.
-      sources:
-        path: daily
-        how: Cite https://open-meteo.com/ as the source URL.
-      brief:
+      location:
         path: timezone
-        how: One plain sentence of at most 80 characters summarising the 3-day forecast range.
+        how: The place asked about, exactly as named in the question.
+      when:
+        path: daily.time
+        how: 'The forecast date used: daily.time[0] for today/next 24 hours, daily.time[1] if tomorrow is asked.'
+      temp_max_c:
+        path: daily.temperature_2m_max
+        how: 'Forecast high in Celsius for the date asked: index 0 today, index 1 tomorrow. Exactly as returned,
+          as a number.'
+      temp_min_c:
+        path: daily.temperature_2m_min
+        how: Forecast low in Celsius, same index as temp_max_c, as a number.
+      precipitation_probability_pct:
+        path: daily.precipitation_probability_max
+        how: Peak precipitation probability percent, same index, as a number.
+      condition:
+        path: daily.weather_code
+        how: 'Plain words for the weather_code at the same index: 0 clear, 1-3 partly cloudy/overcast, 45/48 fog,
+          51-57 drizzle, 61-67 rain, 71-77 snow, 80-82 rain showers, 95-99 thunderstorm.'
 input_schema:
   type: object
   required:
@@ -107,10 +115,18 @@ input_schema:
 output_schema:
   type: object
   properties:
-    answer:
+    location:
       type: string
-      description: For each daily.time date give temperature_2m_max, temperature_2m_min (Celsius) and precipitation_probability_max
-        percent, aligned by index.
+    when:
+      type: string
+    temp_max_c:
+      type: number
+    temp_min_c:
+      type: number
+    precipitation_probability_pct:
+      type: number
+    condition:
+      type: string
 semantics:
   supported_intents:
   - WEATHER_FORECAST_GENERAL

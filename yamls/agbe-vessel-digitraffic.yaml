@@ -11,18 +11,17 @@ docs:
   documentation: https://www.digitraffic.fi/en/marine-traffic/
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /api/ais/v1/vessels
-  external_path: /api/ais/v1/vessels/{mmsi}
+- path: /api/ais/v1/locations
+  external_path: /api/ais/v1/locations
   method: GET
-  description: Live AIS identity and voyage telemetry for one vessel by MMSI (9 digits, e.g. 230629000 Viking Grace).
-    Returns name, callSign, destination, draught (decimetres), eta, imo, mmsi and referencePoint fields. Answer
-    with vessel name, callSign, destination, draught in metres (value/10) and imo exactly as returned. Coverage
-    is strongest in Finnish/Baltic waters; a missing vessel means no recent AIS record there, not that the vessel
-    does not exist.
+  description: 'Live AIS position telemetry for one vessel by MMSI (9 digits, e.g. 230629000). Returns GeoJSON features[0]:
+    geometry.coordinates [longitude, latitude], properties sog (speed over ground, knots), cog (course over ground,
+    degrees), timestampExternal (epoch ms), mmsi. speed_knots is sog, latitude is coordinates[1], longitude is coordinates[0],
+    course_deg is cog, observed_at is timestampExternal converted to ISO UTC.'
   intents:
   - VESSEL_TELEMETRY_VERIFY_GENERAL
   params:
-    path:
+    query:
       required:
       - name: mmsi
         type: string
@@ -31,24 +30,30 @@ endpoints:
         description: 9-digit MMSI, e.g. 230629000.
 intent_mapping:
   VESSEL_TELEMETRY_VERIFY_GENERAL:
-    endpoint: /api/ais/v1/vessels
+    endpoint: /api/ais/v1/locations
     input:
       mmsi:
-        from: question
-        how: MMSI digits exactly as given.
+        from: vessel
+        how: MMSI digits exactly as given; if a vessel name is given use its known MMSI (Viking Grace 230629000).
     output:
-      answer:
-        path: name
-        how: State vessel name, callSign, destination, draught metres (draught/10) and imo exactly.
-      source_count:
-        path: name
-        how: Number of source records returned for the answer.
-      sources:
-        path: name
-        how: Cite https://www.digitraffic.fi/en/marine-traffic/ as the source URL.
-      brief:
-        path: destination
-        how: 'One plain sentence of at most 80 characters: vessel name and destination.'
+      vessel:
+        path: features.0.properties.mmsi
+        how: Vessel MMSI/name as asked.
+      speed_knots:
+        path: features.0.properties.sog
+        how: Speed over ground in knots, exactly, as a number.
+      latitude:
+        path: features.0.geometry.coordinates
+        how: coordinates[1], latitude decimal degrees.
+      longitude:
+        path: features.0.geometry.coordinates
+        how: coordinates[0], longitude decimal degrees.
+      course_deg:
+        path: features.0.properties.cog
+        how: Course over ground in degrees, exactly.
+      observed_at:
+        path: features.0.properties.timestampExternal
+        how: timestampExternal epoch milliseconds converted to ISO UTC datetime.
 input_schema:
   type: object
   required:
@@ -59,9 +64,18 @@ input_schema:
 output_schema:
   type: object
   properties:
-    answer:
+    vessel:
       type: string
-      description: State vessel name, callSign, destination, draught metres (draught/10) and imo exactly.
+    speed_knots:
+      type: number
+    latitude:
+      type: number
+    longitude:
+      type: number
+    course_deg:
+      type: number
+    observed_at:
+      type: string
 semantics:
   supported_intents:
   - VESSEL_TELEMETRY_VERIFY_GENERAL

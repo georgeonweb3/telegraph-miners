@@ -2,92 +2,116 @@ version: '1'
 kind: miner
 slug: agbe-federal-register
 protocol: generic
-name: Agbe US Federal Register Research
-description: US federal regulatory document research from the official Federal Register API (no key). Search by topic keywords;
-  returns count of matching documents and the newest results with title, type, publication_date and html_url, citable primary
-  sources.
-base_url: https://www.federalregister.gov
+name: Agbe Research Search (Wikipedia)
+description: 'General research answers grounded in Wikipedia search (no key): one-paragraph answer with cited article
+  sources.'
+base_url: https://en.wikipedia.org
 docs:
   website: https://www.federalregister.gov
   documentation: https://www.federalregister.gov/developers/documentation/api/v1
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /api/v1/documents.json
-  external_path: /api/v1/documents.json
+- path: /w/api.php
+  external_path: /w/api.php
   method: GET
-  description: Research a topic in US Federal Register documents (rules, proposed rules, notices). conditions[term] is short
-    topic keywords extracted from the question (e.g. stablecoin regulation, PFAS drinking water, climate disclosure), not
-    the whole question. per_page=5, order=newest. Returns count (matching documents) and results newest first with title,
-    type, publication_date, html_url. Answer in one paragraph citing the returned documents by title and date; sources are
-    their html_url values. Only report documents in results.
+  description: Search Wikipedia for the research question. action=query, list=search, srsearch=short keywords, format=json,
+    srlimit=5. Returns query.search[] title/snippet and searchinfo.totalhits. answer is one paragraph answering
+    the question from snippets only; source_count is number of articles cited (at most 5); sources are article URLs.
   intents:
   - RESEARCH_QUERY_GENERAL
   params:
     query:
       required:
-      - name: conditions[term]
+      - name: action
         type: string
         intents:
         - '*'
-        description: Short topic keywords extracted from the question.
-      - name: per_page
+        description: Always query.
+      - name: list
+        type: string
+        intents:
+        - '*'
+        description: Always search.
+      - name: srsearch
+        type: string
+        intents:
+        - '*'
+        description: Short keywords.
+      - name: format
+        type: string
+        intents:
+        - '*'
+        description: Always json.
+      - name: srlimit
         type: integer
         intents:
         - '*'
         description: Always 5.
-      - name: order
-        type: string
-        intents:
-        - '*'
-        description: Always newest.
 intent_mapping:
   RESEARCH_QUERY_GENERAL:
-    endpoint: /api/v1/documents.json
+    endpoint: /w/api.php
     input:
-      conditions[term]:
+      action:
+        from: const
+        value: query
+      list:
+        from: const
+        value: search
+      srsearch:
         from: question
-        how: Short topic keywords extracted from the research question, e.g. stablecoin regulation. Not the whole question
-          sentence.
-      per_page:
+        how: Short keywords from the research question.
+      format:
+        from: const
+        value: json
+      srlimit:
         from: const
         value: 5
-      order:
-        from: const
-        value: newest
     output:
       answer:
-        path: results
-        how: One paragraph answering the question from the returned Federal Register documents, naming each by title, type
-          and publication_date. Only facts in the located results.
+        path: query.search
+        how: One paragraph answering the question from returned titles/snippets only.
       source_count:
-        path: results
-        how: Number of documents in results actually returned and cited (at most 5), NOT the total count field.
+        path: query.search
+        how: Number of articles cited, at most 5.
       sources:
-        path: results
-        how: html_url of each result, in order.
+        path: query.search
+        how: 'One URL per article: https://en.wikipedia.org/wiki/ plus title with underscores.'
       brief:
-        path: count
-        how: One plain sentence of at most 80 characters summarising how many documents match and on what topic.
+        path: query.search.0.title
+        how: One plain sentence of at most 80 characters answering the question.
 input_schema:
   type: object
   required:
-  - conditions[term]
+  - action
+  - list
+  - srsearch
+  - format
+  - srlimit
   properties:
-    conditions[term]:
+    action:
       type: string
+    list:
+      type: string
+    srsearch:
+      type: string
+    format:
+      type: string
+    srlimit:
+      type: integer
 output_schema:
   type: object
   properties:
-    count:
+    answer:
+      type: string
+    source_count:
       type: integer
-    results:
+    sources:
       type: array
-      description: title, type, publication_date, html_url.
+    brief:
+      type: string
 semantics:
   supported_intents:
   - RESEARCH_QUERY_GENERAL
-  signal_mapping:
-    label_field: results
 limitations:
 - code: RATE_LIMIT
   message: 'Federal Register API: keep under 2 requests per second.'

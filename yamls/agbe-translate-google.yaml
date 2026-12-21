@@ -2,80 +2,57 @@ version: '1'
 kind: miner
 slug: agbe-translate-google
 protocol: generic
-name: Agbe Translation (Google Translate)
-description: Text translation via Google Translate's public endpoint (no key), source language auto-detected. Call
-  with tl set to the target language code and q set to the text; the response is a compact nested array whose first
-  element holds [translated, original] segment pairs and whose second element is the detected source language code.
-base_url: https://translate.googleapis.com
+name: Agbe Translation (MyMemory)
+description: 'Text translation from MyMemory (no key): translatedText for a source|target language pair.'
+base_url: https://api.mymemory.translated.net
 docs:
   website: https://translate.google.com
   documentation: https://translate.google.com
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /translate_a/single
-  external_path: /translate_a/single
+- path: /get
+  external_path: /get
   method: GET
-  description: 'Translate text into a target language, auto-detecting the source. Call with client=gtx, sl=auto,
-    dt=t, tl set to the target language code (Spanish es, French fr, German de, Portuguese pt, Italian it, Dutch
-    nl, Yoruba yo, Hausa ha, Igbo ig, Arabic ar, Hindi hi, Japanese ja, Korean ko, Chinese zh-CN, Russian ru, English
-    en) and q set to the exact text to translate. Returns a nested JSON array: element [0] is a list of segments,
-    each [translated_text, original_text, ...]; the full translation is the concatenation of every segment''s first
-    item in order. Element [1] is the detected source language code. Report only the translated text as the translation;
-    do not add explanation inside it.'
+  description: Translate text. q=exact text, langpair=source|target codes (en English, es Spanish, fr French, de
+    German, pt Portuguese, it Italian, nl Dutch, yo Yoruba, ha Hausa, ig Igbo, ar Arabic, hi Hindi, ja Japanese,
+    ko Korean, zh Chinese, ru Russian). If source is unknown use en unless text is clearly another language. Returns
+    responseData.translatedText. translation is translatedText alone.
   intents:
   - LANGUAGE_TRANSLATION_GENERAL
   params:
     query:
       required:
-      - name: client
-        type: string
-        intents:
-        - '*'
-        description: Always exactly gtx.
-      - name: sl
-        type: string
-        intents:
-        - '*'
-        description: Always exactly auto (auto-detect source language).
-      - name: dt
-        type: string
-        intents:
-        - '*'
-        description: Always exactly t.
-      - name: tl
-        type: string
-        intents:
-        - '*'
-        description: 'Target language code: es Spanish, fr French, de German, pt Portuguese, it Italian, nl Dutch,
-          yo Yoruba, ha Hausa, ig Igbo, ar Arabic, hi Hindi, ja Japanese, ko Korean, zh-CN Chinese, ru Russian,
-          en English.'
       - name: q
         type: string
         intents:
         - '*'
-        description: The exact text to translate, nothing added.
+        description: Exact text to translate.
+      - name: langpair
+        type: string
+        intents:
+        - '*'
+        description: source|target codes, e.g. en|es.
 input_schema:
   type: object
   required:
-  - tl
   - q
+  - langpair
   properties:
-    tl:
-      type: string
     q:
       type: string
-    client:
-      type: string
-    sl:
-      type: string
-    dt:
+    langpair:
       type: string
 output_schema:
   type: object
   properties:
     translation:
       type: string
-      description: 'Array response: [ [[translated, original], ...], detected_source_code, ... ].'
+    target_language:
+      type: string
+    source_language:
+      type: string
+    brief:
+      type: string
 semantics:
   supported_intents:
   - LANGUAGE_TRANSLATION_GENERAL
@@ -93,29 +70,25 @@ circuit_threshold: 5
 circuit_cooldown_seconds: 60
 intent_mapping:
   LANGUAGE_TRANSLATION_GENERAL:
-    endpoint: /translate_a/single
+    endpoint: /get
     input:
-      client:
-        from: const
-        value: gtx
-      sl:
-        from: const
-        value: auto
-      dt:
-        from: const
-        value: t
-      tl:
-        from: target_language
-        how: 'Target language code: es Spanish, fr French, de German, pt Portuguese, it Italian, nl Dutch, yo Yoruba,
-          ha Hausa, ig Igbo, ar Arabic, hi Hindi, ja Japanese, ko Korean, zh-CN Chinese, ru Russian, en English.'
       q:
         from: text
         how: Exact text to translate, nothing added.
+      langpair:
+        from: target_language
+        how: 'source|target codes: target es/fr/de/pt/it/nl/yo/ha/ig/ar/hi/ja/ko/zh/ru/en per language asked; source
+          is the text language, en if English/unknown. Example en|es.'
     output:
       translation:
-        path: '0'
-        how: Concatenate the first item of every segment in element [0], in order. That concatenated text alone
-          is the translation, no explanation, no quotes.
+        path: responseData.translatedText
+        how: The translated text alone, no explanation or quotes.
+      target_language:
+        path: responseData.translatedText
+        how: Language translated into, as asked.
+      source_language:
+        path: responseData.translatedText
+        how: Language translated from.
       brief:
-        path: '0'
-        how: The translation itself if at most 80 characters, otherwise its first 80 characters.
+        path: responseData.translatedText
+        how: Translation itself if at most 80 characters, else its first 80 characters.

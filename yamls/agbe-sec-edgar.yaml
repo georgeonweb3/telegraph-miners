@@ -15,13 +15,14 @@ endpoints:
 - path: /api/v1/documents.json
   external_path: /api/v1/documents.json
   method: GET
-  description: Search US Federal Register documents (rules, proposed rules, notices) for a company, product or concern
-    in a period. conditions[term] is short keywords (e.g. stablecoin, climate disclosure, PFAS, or a company name)
-    with no period words. conditions[publication_date][gte] is the period start date YYYY-MM-DD (last 12 months
+  description: 'Search US Federal Register documents (rules, proposed rules, notices) for a company, product or
+    concern in a period. conditions[term] is short keywords (e.g. stablecoin, climate disclosure, PFAS, or a company
+    name) with no period words. conditions[publication_date][gte] is the period start date YYYY-MM-DD (last 12 months
     or last year = today minus 12 months; last 6 months = minus 6; last 90 days = minus 90 days; last 30 days =
     minus 30 days). per_page=3, order=newest. Returns description, count (documents matching in the period; 10000
     means at least 10000, filing_count is count) and results newest first with title, type, publication_date, html_url.
-    Only report documents in results, urls are their html_url in the same order.
+    Only report documents in results, urls are their html_url in the same order. fields[] must be sent four times:
+    title, html_url, publication_date, type, to keep the response small.'
   intents:
   - REGULATORY_FILING_MONITOR_GENERAL
   params:
@@ -47,26 +48,41 @@ endpoints:
         intents:
         - '*'
         description: Always newest.
+      - name: fields[]
+        type: string
+        intents:
+        - '*'
+        description: 'Send four times: title, html_url, publication_date, type.'
 input_schema:
   type: object
   required:
   - conditions[term]
+  - conditions[publication_date][gte]
+  - per_page
+  - order
   properties:
     conditions[term]:
+      type: string
+    conditions[publication_date][gte]:
+      type: string
+    per_page:
+      type: integer
+    order:
       type: string
 output_schema:
   type: object
   properties:
-    count:
-      type: integer
-    results:
+    entity:
+      type: string
+    filing_count:
+      type: number
+    filings:
       type: array
-      description: title, type, publication_date, html_url.
+    urls:
+      type: array
 semantics:
   supported_intents:
   - REGULATORY_FILING_MONITOR_GENERAL
-  signal_mapping:
-    label_field: results
 limitations:
 - code: RATE_LIMIT
   message: 'Federal Register API: keep under 2 requests per second.'
@@ -77,3 +93,36 @@ cache_ttl_sec: 3600
 rate_limit_per_sec: 2
 circuit_threshold: 5
 circuit_cooldown_seconds: 60
+intent_mapping:
+  REGULATORY_FILING_MONITOR_GENERAL:
+    endpoint: /api/v1/documents.json
+    input:
+      conditions[term]:
+        from: entity
+        how: Short keywords naming company/product/concern, no period words.
+      conditions[publication_date][gte]:
+        from: period
+        how: 'Period start YYYY-MM-DD: last 12 months/year = today minus 12 months; 6 months minus 6; 90 days minus
+          90; 30 days minus 30.'
+      per_page:
+        from: const
+        value: 3
+      order:
+        from: const
+        value: newest
+      fields[]:
+        from: const
+        value: title
+    output:
+      entity:
+        path: results
+        how: The entity searched, exactly as asked.
+      filing_count:
+        path: count
+        how: count of matching documents in the period, as a number. 10000 means at least 10000.
+      filings:
+        path: results
+        how: title of each result, newest first.
+      urls:
+        path: results
+        how: html_url of each result, same order.

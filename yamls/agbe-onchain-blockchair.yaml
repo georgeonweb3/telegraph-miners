@@ -2,52 +2,102 @@ version: '1'
 kind: miner
 slug: agbe-onchain-blockchair
 protocol: generic
-name: Agbe Bitcoin Network Metrics (Blockchair)
-description: 'Bitcoin network metrics from Blockchair (no key): block height, difficulty, circulation, 24h transactions
-  and volume.'
-base_url: https://api.blockchair.com
+name: Agbe Onchain Balance (Routescan)
+description: Native-coin balance in Gwei for an address from Routescan's Etherscan-compatible API (no key), Ethereum
+  mainnet.
+base_url: https://api.routescan.io
 docs:
   website: https://blockchair.com
   documentation: https://blockchair.com/api/docs
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /bitcoin/stats
-  external_path: /bitcoin/stats
+- path: /balance
+  external_path: /v2/network/mainnet/evm/1/etherscan/api
   method: GET
-  description: Current Bitcoin network metrics. No parameters. Returns data{blocks (chain height), difficulty, circulation
-    (satoshis in circulation), transactions_24h, volume_24h (satoshis), mempool_transactions, average_transaction_fee_24h}.
-    Answer with block height, difficulty, circulation converted to BTC (divide by 100000000), transactions_24h and
-    mempool_transactions exactly. Never report satoshi values as BTC.
+  description: Native balance for one Ethereum address. module=account, action=balance, address=0x address, tag=latest.
+    Returns result = balance in wei as a string. balance_gwei is result divided by 1000000000 (1 ETH = 1000000000
+    Gwei), as a number. Report address and block as asked; chain Ethereum.
   intents:
   - ONCHAIN_METRIC_VERIFY_GENERAL
-  params: {}
+  params:
+    query:
+      required:
+      - name: module
+        type: string
+        intents:
+        - '*'
+        description: Always account.
+      - name: action
+        type: string
+        intents:
+        - '*'
+        description: Always balance.
+      - name: address
+        type: string
+        intents:
+        - '*'
+        description: 0x address exactly.
+      - name: tag
+        type: string
+        intents:
+        - '*'
+        description: Always latest.
 intent_mapping:
   ONCHAIN_METRIC_VERIFY_GENERAL:
-    endpoint: /bitcoin/stats
-    input: {}
+    endpoint: /balance
+    input:
+      module:
+        from: const
+        value: account
+      action:
+        from: const
+        value: balance
+      address:
+        from: address
+        how: 0x address exactly as given.
+      tag:
+        from: const
+        value: latest
     output:
-      answer:
-        path: data
-        how: State blocks height, difficulty, circulation BTC (satoshis/1e8), transactions_24h and mempool_transactions.
-      source_count:
-        path: data
-        how: Number of source records returned for the answer.
-      sources:
-        path: data
-        how: Cite https://blockchair.com/bitcoin as the source URL.
-      brief:
-        path: data.blocks
-        how: 'One plain sentence of at most 80 characters: Bitcoin height and 24h transactions.'
+      balance_gwei:
+        path: result
+        how: result wei divided by 1000000000, balance in Gwei, as a number.
+      address:
+        path: result
+        how: The address asked about, exactly.
+      block:
+        path: result
+        how: The block asked about, exactly as given.
+      chain:
+        path: result
+        how: Always the word ethereum.
 input_schema:
   type: object
-  required: []
-  properties: {}
+  required:
+  - module
+  - action
+  - address
+  - tag
+  properties:
+    module:
+      type: string
+    action:
+      type: string
+    address:
+      type: string
+    tag:
+      type: string
 output_schema:
   type: object
   properties:
-    answer:
+    balance_gwei:
+      type: number
+    address:
       type: string
-      description: State blocks height, difficulty, circulation BTC (satoshis/1e8), transactions_24h and mempool_transactions.
+    block:
+      type: string
+    chain:
+      type: string
 semantics:
   supported_intents:
   - ONCHAIN_METRIC_VERIFY_GENERAL

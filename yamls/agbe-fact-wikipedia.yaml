@@ -3,8 +3,8 @@ kind: miner
 slug: agbe-fact-wikipedia
 protocol: generic
 name: Agbe Fact Check (Wikipedia Search)
-description: 'Fact lookup from Wikipedia search (no key): ranked article titles and snippets for the claim topic; answer only
-  from returned snippets, cite article URLs.'
+description: 'Fact lookup from Wikipedia search (no key): ranked article titles and snippets for the claim topic;
+  answer only from returned snippets, cite article URLs.'
 base_url: https://en.wikipedia.org
 docs:
   website: https://en.wikipedia.org
@@ -14,12 +14,12 @@ endpoints:
 - path: /w/api.php
   external_path: /w/api.php
   method: GET
-  description: 'Search Wikipedia for the fact or claim topic. Call with action=query, list=search, srsearch set to short keywords
-    extracted from the question (e.g. photosynthesis oxygen, capital of Nigeria, Ada Lovelace first programmer), format=json,
-    srlimit=5. Returns query.searchinfo.totalhits and query.search[] each with title, snippet and pageid. Answer the fact
-    question directly in one paragraph using only the returned titles and snippets: state the key fact plainly first, then
-    name the article it came from. Cite https://en.wikipedia.org/wiki/<title_with_underscores>. Never invent a fact not in
-    the snippets.'
+  description: 'Search Wikipedia for the fact or claim topic. Call with action=query, list=search, srsearch set
+    to short keywords extracted from the question (e.g. photosynthesis oxygen, capital of Nigeria, Ada Lovelace
+    first programmer), format=json, srlimit=5. Returns query.searchinfo.totalhits and query.search[] each with title,
+    snippet and pageid. Answer the fact question directly in one paragraph using only the returned titles and snippets:
+    state the key fact plainly first, then name the article it came from. Cite https://en.wikipedia.org/wiki/<title_with_underscores>.
+    Never invent a fact not in the snippets.'
   intents:
   - FACT_CHECK_GENERAL
   params:
@@ -70,32 +70,49 @@ intent_mapping:
         from: const
         value: 5
     output:
-      answer:
+      claim:
         path: query.search
-        how: One paragraph answering the fact question directly from the returned titles and snippets only; state the key
-          fact first.
-      source_count:
+        how: The claim checked, exactly as asked.
+      verdict:
         path: query.search
-        how: Number of articles in query.search returned (at most 5), not totalhits.
+        how: 'Exactly one of: True, Mostly True, Mixed, Misleading, Mostly False, False, Unverified. Judge only
+          from returned titles/snippets; use Unverified if snippets do not settle it.'
+      reasoning:
+        path: query.search
+        how: One paragraph explaining the verdict from the returned snippets only, naming the article relied on.
       sources:
         path: query.search
-        how: 'One URL per article: https://en.wikipedia.org/wiki/ plus its title with underscores.'
-      brief:
-        path: query.search.0.title
-        how: One plain sentence of at most 80 characters stating the key fact.
+        how: 'One URL per article: https://en.wikipedia.org/wiki/ plus title with underscores.'
 input_schema:
   type: object
   required:
+  - action
+  - list
   - srsearch
+  - format
+  - srlimit
   properties:
+    action:
+      type: string
+    list:
+      type: string
     srsearch:
       type: string
+    format:
+      type: string
+    srlimit:
+      type: integer
 output_schema:
   type: object
   properties:
-    query:
-      type: object
-      description: searchinfo.totalhits and search[] title/snippet/pageid.
+    claim:
+      type: string
+    verdict:
+      type: string
+    reasoning:
+      type: string
+    sources:
+      type: array
 semantics:
   supported_intents:
   - FACT_CHECK_GENERAL

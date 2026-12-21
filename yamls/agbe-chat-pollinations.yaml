@@ -2,64 +2,110 @@ version: '1'
 kind: miner
 slug: agbe-chat-pollinations
 protocol: generic
-name: Agbe Chat Completion (Pollinations)
-description: 'General chat completion from the Pollinations text API (no key): the prompt is the URL path and the
-  response body is plain answer text.'
-base_url: https://text.pollinations.ai
+name: Agbe Chat Answer (Wikipedia Search)
+description: 'Chat answer grounded in Wikipedia search (no key): reply from returned snippets, verdict for will-X-happen
+  questions.'
+base_url: https://en.wikipedia.org
 docs:
   website: https://pollinations.ai
   documentation: https://pollinations.ai/
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /chat
-  external_path: /{prompt}
+- path: /w/api.php
+  external_path: /w/api.php
   method: GET
-  description: Answer a general chat question. The prompt path segment is the user's question URL-encoded as one
-    path segment, e.g. Reply%20with%20one%20short%20sentence%20about%20Lagos. The response body is plain text, the
-    model's answer, not JSON. Return that text as the answer, trimmed. Do not add facts beyond the returned text.
+  description: Search Wikipedia for the message topic. action=query, list=search, srsearch=short keywords from the
+    message, format=json, srlimit=5. Returns query.search[] title/snippet. reply answers the message directly in
+    one paragraph from snippets only; for a will-X-happen question lead with Likely, Unlikely or Uncertain and set
+    verdict to that word; brief is one sentence at most 80 characters.
   intents:
   - CHAT_COMPLETION_GENERAL
   params:
-    path:
+    query:
       required:
-      - name: prompt
+      - name: action
         type: string
         intents:
         - '*'
-        description: The user question URL-encoded as one path segment, spaces as %20.
+        description: Always query.
+      - name: list
+        type: string
+        intents:
+        - '*'
+        description: Always search.
+      - name: srsearch
+        type: string
+        intents:
+        - '*'
+        description: Short keywords from the message.
+      - name: format
+        type: string
+        intents:
+        - '*'
+        description: Always json.
+      - name: srlimit
+        type: integer
+        intents:
+        - '*'
+        description: Always 5.
 intent_mapping:
   CHAT_COMPLETION_GENERAL:
-    endpoint: /chat
+    endpoint: /w/api.php
     input:
-      prompt:
-        from: question
-        how: The full question URL-encoded, spaces as %20, no slashes.
+      action:
+        from: const
+        value: query
+      list:
+        from: const
+        value: search
+      srsearch:
+        from: message
+        how: Short keywords from the message, not the whole sentence.
+      format:
+        from: const
+        value: json
+      srlimit:
+        from: const
+        value: 5
     output:
-      answer:
-        path: $
-        how: Return the plain-text response body as the answer, trimmed.
-      source_count:
-        path: $
-        how: Number of source records returned for the answer.
-      sources:
-        path: $
-        how: Cite https://pollinations.ai/ as the source URL.
+      reply:
+        path: query.search
+        how: One paragraph answering the message from snippets only; lead with Likely/Unlikely/Uncertain for will-X-happen
+          questions.
+      verdict:
+        path: query.search
+        how: Exactly one of Likely, Unlikely, Uncertain.
       brief:
-        path: $
-        how: First sentence of the returned text, at most 80 characters.
+        path: query.search.0.title
+        how: One plain sentence of at most 80 characters answering the message.
 input_schema:
   type: object
   required:
-  - prompt
+  - action
+  - list
+  - srsearch
+  - format
+  - srlimit
   properties:
-    prompt:
+    action:
       type: string
+    list:
+      type: string
+    srsearch:
+      type: string
+    format:
+      type: string
+    srlimit:
+      type: integer
 output_schema:
   type: object
   properties:
-    answer:
+    reply:
       type: string
-      description: Return the plain-text response body as the answer, trimmed.
+    verdict:
+      type: string
+    brief:
+      type: string
 semantics:
   supported_intents:
   - CHAT_COMPLETION_GENERAL

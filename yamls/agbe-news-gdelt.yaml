@@ -2,23 +2,22 @@ version: '1'
 kind: miner
 slug: agbe-news-gdelt
 protocol: generic
-name: Agbe News Search (GDELT)
-description: 'Live global news search from the GDELT DOC 2.0 API (no key): recent articles matching topic keywords
-  with titles, domains and dates, newest first.'
-base_url: https://api.gdeltproject.org
+name: Agbe News Search (Hacker News Algolia)
+description: 'Recent news/story search from the Hacker News Algolia API (no key): newest stories matching topic
+  keywords with titles, urls and dates.'
+base_url: https://hn.algolia.com
 docs:
   website: https://www.gdeltproject.org
   documentation: https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /api/v2/doc/doc
-  external_path: /api/v2/doc/doc
+- path: /api/v1/search_by_date
+  external_path: /api/v1/search_by_date
   method: GET
-  description: Search recent worldwide news articles. Call with query set to short topic keywords extracted from
-    the question (e.g. climate summit, Nigeria election), mode=artlist, maxrecords=5, format=json, sort=datedesc.
-    Returns articles[] each with title, url, domain, seendate and language. Answer by naming the newest relevant
-    headlines with their domains and dates and cite article urls. Never invent a headline, domain or date not in
-    articles. If articles is empty, say no recent coverage was found.
+  description: Search recent news stories. query=short topic keywords from the question, tags=story, hitsPerPage=5.
+    Returns hits[] each with title, url, author, created_at and points, newest first. Answer naming the newest relevant
+    headlines with dates; result_count is the number of hits returned and cited; sources are their url fields (use
+    https://news.ycombinator.com/item?id=<objectID> when url is null). Never invent a headline or date.
   intents:
   - NEWS_SEARCH_GENERAL
   params:
@@ -28,84 +27,67 @@ endpoints:
         type: string
         intents:
         - '*'
-        description: Short news topic keywords only, e.g. climate summit. Not the whole question.
-      - name: mode
+        description: Short news topic keywords only.
+      - name: tags
         type: string
         intents:
         - '*'
-        description: Always artlist.
-      - name: maxrecords
+        description: Always story.
+      - name: hitsPerPage
         type: integer
         intents:
         - '*'
         description: Always 5.
-      - name: format
-        type: string
-        intents:
-        - '*'
-        description: Always json.
-      - name: sort
-        type: string
-        intents:
-        - '*'
-        description: Always datedesc.
 intent_mapping:
   NEWS_SEARCH_GENERAL:
-    endpoint: /api/v2/doc/doc
+    endpoint: /api/v1/search_by_date
     input:
       query:
-        from: question
-        how: Extract only the news topic keywords.
-      mode:
+        from: query
+        how: Short topic keywords only, not the whole question.
+      tags:
         from: const
-        value: artlist
-      maxrecords:
+        value: story
+      hitsPerPage:
         from: const
         value: 5
-      format:
-        from: const
-        value: json
-      sort:
-        from: const
-        value: datedesc
     output:
       answer:
-        path: articles
-        how: One paragraph naming newest headlines (title), domain and seendate for each returned article.
-      source_count:
-        path: articles
-        how: Number of source records returned for the answer.
+        path: hits
+        how: One paragraph naming newest headlines (title) with created_at dates.
+      result_count:
+        path: hits
+        how: Number of hits returned and cited (at most 5).
       sources:
-        path: articles
-        how: 'One URL per returned article: its url field.'
+        path: hits
+        how: 'One URL per hit: its url, or the HN item URL from objectID if url is null.'
       brief:
-        path: articles.0.title
+        path: hits.0.title
         how: One plain sentence of at most 80 characters naming the newest headline topic.
 input_schema:
   type: object
   required:
   - query
-  - mode
-  - maxrecords
-  - format
-  - sort
+  - tags
+  - hitsPerPage
   properties:
     query:
       type: string
-    mode:
+    tags:
       type: string
-    maxrecords:
+    hitsPerPage:
       type: integer
-    format:
-      type: string
-    sort:
-      type: string
 output_schema:
   type: object
   properties:
     answer:
       type: string
-      description: One paragraph naming newest headlines (title), domain and seendate for each returned article.
+    result_count:
+      type: integer
+    sources:
+      type: array
+    brief:
+      type: string
 semantics:
   supported_intents:
   - NEWS_SEARCH_GENERAL

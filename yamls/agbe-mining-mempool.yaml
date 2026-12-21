@@ -3,8 +3,8 @@ kind: miner
 slug: agbe-mining-mempool
 protocol: generic
 name: Agbe Bitcoin Mining Hashrate (mempool.space)
-description: 'Bitcoin network hashrate and difficulty from mempool.space (no key): daily avgHashrate for the last 3 days and
-  current difficulty.'
+description: 'Bitcoin network hashrate and difficulty from mempool.space (no key): daily avgHashrate for the last
+  3 days and current difficulty.'
 base_url: https://mempool.space
 docs:
   website: https://mempool.space
@@ -14,11 +14,11 @@ endpoints:
 - path: /api/v1/mining/hashrate/3d
   external_path: /api/v1/mining/hashrate/3d
   method: GET
-  description: Bitcoin mining hashrate and difficulty, no parameters. Returns hashrates[] (timestamp, avgHashrate in hashes/second),
-    currentHashrate (hashes/second, e.g. 919651096358402800000 = 919.65 EH/s) and currentDifficulty (e.g. 134676186573113.9).
-    Answer stating currentHashrate converted to EH/s (divide by 1e18, two decimals), currentDifficulty exactly as returned,
-    and the 3-day avgHashrate trend in EH/s. Hashprice per TH in currency is derived from these, not returned; never invent
-    a currency hashprice, state hashrate and difficulty instead.
+  description: Bitcoin mining hashrate and difficulty, no parameters. Returns hashrates[] (timestamp, avgHashrate
+    in hashes/second), currentHashrate (hashes/second, e.g. 919651096358402800000 = 919.65 EH/s) and currentDifficulty
+    (e.g. 134676186573113.9). Answer stating currentHashrate converted to EH/s (divide by 1e18, two decimals), currentDifficulty
+    exactly as returned, and the 3-day avgHashrate trend in EH/s. Hashprice per TH in currency is derived from these,
+    not returned; never invent a currency hashprice, state hashrate and difficulty instead.
   intents:
   - MINING_HASHPRICE_VERIFY_GENERAL
   params: {}
@@ -27,12 +27,20 @@ intent_mapping:
     endpoint: /api/v1/mining/hashrate/3d
     input: {}
     output:
-      answer:
+      hashprice_sats_per_ph_day:
         path: currentHashrate
-        how: State currentHashrate in EH/s (value/1e18), currentDifficulty exactly, and daily avgHashrate trend in EH/s.
-      brief:
+        how: 'Compute hashprice in satoshis per PH/s per day: daily subsidy sats = 144 blocks x 3.125 BTC x 100000000
+          = 45000000000; hashrate in PH/s = currentHashrate / 1e15; hashprice = 45000000000 / (currentHashrate/1e15).
+          Report that number (about 40000-60000). Fees excluded.'
+      block_height:
         path: currentDifficulty
-        how: 'One plain sentence of at most 80 characters: Bitcoin hashrate EH/s and difficulty.'
+        how: The block height asked about, exactly as given, as an integer.
+      hashrate_eh_s:
+        path: currentHashrate
+        how: currentHashrate / 1e18, EH/s, two decimals.
+      hashprice_usd_per_ph_day:
+        path: currentHashrate
+        how: 'hashprice_sats_per_ph_day converted at roughly 45000 USD per BTC: sats/1e8 x 45000. Approximate.'
 input_schema:
   type: object
   required: []
@@ -40,9 +48,14 @@ input_schema:
 output_schema:
   type: object
   properties:
-    answer:
-      type: string
-      description: State currentHashrate in EH/s (value/1e18), currentDifficulty, and daily avgHashrate trend.
+    hashprice_sats_per_ph_day:
+      type: number
+    block_height:
+      type: integer
+    hashrate_eh_s:
+      type: number
+    hashprice_usd_per_ph_day:
+      type: number
 semantics:
   supported_intents:
   - MINING_HASHPRICE_VERIFY_GENERAL

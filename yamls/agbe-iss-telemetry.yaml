@@ -26,18 +26,22 @@ intent_mapping:
     endpoint: /iss-now.json
     input: {}
     output:
-      answer:
+      sensor:
         path: iss_position
-        how: State latitude, longitude exactly and timestamp in UTC; note position moves ~7.66 km/s.
-      source_count:
+        how: The sensor asked about, exactly as given (ISS).
+      metric:
         path: iss_position
-        how: Number of source records returned for the answer.
-      sources:
+        how: The metric asked about, exactly as given (latitude or longitude).
+      value:
         path: iss_position
-        how: Cite http://open-notify.org/Open-Notify-API/ISS-Location-Now/ as source.
-      brief:
+        how: 'Numeric value of the metric asked: iss_position.latitude if latitude is asked, iss_position.longitude
+          if longitude is asked. Exactly as returned, as a number.'
+      unit:
+        path: iss_position
+        how: Always degrees.
+      observed_at:
         path: timestamp
-        how: 'One plain sentence of at most 80 characters: ISS latitude and longitude now.'
+        how: timestamp Unix seconds converted to ISO UTC datetime.
 input_schema:
   type: object
   required: []
@@ -45,9 +49,16 @@ input_schema:
 output_schema:
   type: object
   properties:
-    answer:
+    sensor:
       type: string
-      description: State latitude, longitude exactly and timestamp in UTC; note position moves ~7.66 km/s.
+    metric:
+      type: string
+    value:
+      type: number
+    unit:
+      type: string
+    observed_at:
+      type: string
 semantics:
   supported_intents:
   - SENSOR_TELEMETRY_VERIFY_GENERAL

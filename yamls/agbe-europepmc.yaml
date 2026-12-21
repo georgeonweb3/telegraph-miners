@@ -2,23 +2,20 @@ version: '1'
 kind: miner
 slug: agbe-europepmc
 protocol: generic
-name: Agbe Academic Search (Europe PMC)
-description: Scholarly literature search from Europe PMC (no key, 40M+ life-science and biomedical records). Call /search
-  with query keywords, format=json, pageSize=5, resultType=lite; returns hitCount and resultList.result[] with title, doi,
-  pubYear and authorString, verbatim bibliographic records.
-base_url: https://www.ebi.ac.uk
+name: Agbe Academic Search (Crossref)
+description: 'Scholarly paper search from Crossref (no key): paper titles, DOIs and total matches for a topic.'
+base_url: https://api.crossref.org
 docs:
   website: https://europepmc.org
   documentation: https://europepmc.org/RestfulWebService
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /search
-  external_path: /europepmc/webservices/rest/search
+- path: /works
+  external_path: /works
   method: GET
-  description: Search scholarly papers. query is topic keywords (e.g. CRISPR gene editing, Alzheimer biomarkers, quantum biology),
-    format=json, pageSize=5, resultType=lite. Returns hitCount (total matching papers) and resultList.result, top papers in
-    relevance order, each with title, doi, pubYear, authorString. Answer naming the returned papers with DOIs and years. Never
-    invent a title or DOI.
+  description: Search scholarly works. query=topic keywords, rows=5, select=title,DOI,published. Returns message.total-results
+    and message.items[] each with title (list, first item is the title), DOI and published date-parts. Answer naming
+    papers by title and DOI; total_matches is message.total-results.
   intents:
   - ACADEMIC_SEARCH_GENERAL
   params:
@@ -28,70 +25,72 @@ endpoints:
         type: string
         intents:
         - '*'
-        description: Topic keywords, short phrase, not a full question.
-      - name: format
-        type: string
-        intents:
-        - '*'
-        description: Always json.
-      - name: pageSize
+        description: Topic keywords.
+      - name: rows
         type: integer
         intents:
         - '*'
         description: Always 5.
-      - name: resultType
+      - name: select
         type: string
         intents:
         - '*'
-        description: Always lite.
+        description: Always title,DOI,published.
 intent_mapping:
   ACADEMIC_SEARCH_GENERAL:
-    endpoint: /search
+    endpoint: /works
     input:
       query:
         from: query
         how: Topic keywords, e.g. CRISPR gene editing.
-      format:
-        from: const
-        value: json
-      pageSize:
+      rows:
         from: const
         value: 5
-      resultType:
+      select:
         from: const
-        value: lite
+        value: title,DOI,published
     output:
       answer:
-        path: resultList.result
-        how: Written answer naming each returned paper by title, DOI and pubYear, plus the hitCount total. Only papers in
-          the located result list.
+        path: message.items
+        how: Written answer naming each paper by title[0] and DOI, plus total-results. Only items returned.
       paper_titles:
-        path: resultList.result
-        how: Title of each result, relevance order, verbatim.
+        path: message.items
+        how: title[0] of each item, relevance order, verbatim.
       dois:
-        path: resultList.result
-        how: doi of each result, same order as titles; omit results without a doi from this list only.
+        path: message.items
+        how: DOI of each item, same order.
       total_matches:
-        path: hitCount
-        how: Total matching papers.
+        path: message.total-results
+        how: Total matching papers, as an integer.
       brief:
-        path: hitCount
-        how: One plain sentence of at most 80 characters stating how many papers match the topic.
+        path: message.total-results
+        how: One plain sentence of at most 80 characters stating how many papers match.
 input_schema:
   type: object
   required:
   - query
+  - rows
+  - select
   properties:
     query:
+      type: string
+    rows:
+      type: integer
+    select:
       type: string
 output_schema:
   type: object
   properties:
-    hitCount:
+    answer:
+      type: string
+    paper_titles:
+      type: array
+    dois:
+      type: array
+    total_matches:
       type: integer
-    resultList:
-      type: object
-      description: result[] with title, doi, pubYear, authorString.
+    brief:
+      type: string
 semantics:
   supported_intents:
   - ACADEMIC_SEARCH_GENERAL

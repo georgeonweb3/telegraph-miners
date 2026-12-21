@@ -2,89 +2,90 @@ version: '1'
 kind: miner
 slug: agbe-treasury-rates
 protocol: generic
-name: Agbe US Treasury Rates (FiscalData)
-description: 'Official US Treasury average interest rates by security type from FiscalData (no key): latest record_date,
-  security_desc and avg_interest_rate_amt percent.'
-base_url: https://api.fiscaldata.treasury.gov
+name: Agbe Financial Data (CoinGecko)
+description: 'Crypto asset financial data from CoinGecko (no key): market capitalisation and 24h volume in USD,
+  current price and rank.'
+base_url: https://api.coingecko.com
 docs:
   website: https://fiscaldata.treasury.gov
   documentation: https://fiscaldata.treasury.gov/api-documentation/
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /services/api/fiscal_service/v2/accounting/od/avg_interest_rates
-  external_path: /services/api/fiscal_service/v2/accounting/od/avg_interest_rates
+- path: /api/v3/coins/markets
+  external_path: /api/v3/coins/markets
   method: GET
-  description: Latest official average interest rates on US Treasury securities. Call with sort=-record_date, page[size]=5,
-    format=json. Returns data[] each with record_date, security_type_desc, security_desc (e.g. Treasury Bills, Treasury
-    Notes, Treasury Bonds) and avg_interest_rate_amt in percent. Answer with the newest record_date and each security_desc
-    rate exactly as returned. These are average rates on outstanding securities, not auction yields; say so.
+  description: 'Financial data for one crypto asset. vs_currency=usd, ids=CoinGecko id (bitcoin, ethereum, solana,
+    binancecoin, ripple, cardano, dogecoin, tron, chainlink, polkadot, avalanche-2, litecoin, near, uniswap, pepe,
+    shiba-inu, wrapped-bitcoin, aave, dai, usd-coin, tether). Returns a list with one object: name, symbol, current_price,
+    market_cap, market_cap_rank, total_volume, last_updated. market_cap_usd is market_cap, volume_24h_usd is total_volume,
+    exactly as returned.'
   intents:
   - FINANCIAL_DATA_GENERAL
   params:
     query:
       required:
-      - name: sort
+      - name: vs_currency
         type: string
         intents:
         - '*'
-        description: Always -record_date.
-      - name: page[size]
-        type: integer
-        intents:
-        - '*'
-        description: Always 5.
-      - name: format
+        description: Always usd.
+      - name: ids
         type: string
         intents:
         - '*'
-        description: Always json.
+        description: CoinGecko asset id, e.g. bitcoin, ethereum, solana.
 intent_mapping:
   FINANCIAL_DATA_GENERAL:
-    endpoint: /services/api/fiscal_service/v2/accounting/od/avg_interest_rates
+    endpoint: /api/v3/coins/markets
     input:
-      sort:
+      vs_currency:
         from: const
-        value: -record_date
-      page[size]:
-        from: const
-        value: 5
-      format:
-        from: const
-        value: json
+        value: usd
+      ids:
+        from: asset
+        how: 'Map asset to CoinGecko id: BTC/bitcoin=bitcoin, ETH/ethereum=ethereum, SOL=solana, BNB=binancecoin,
+          XRP=ripple, ADA=cardano, DOGE=dogecoin, TRX=tron, LINK=chainlink, DOT=polkadot, AVAX=avalanche-2, LTC=litecoin,
+          NEAR=near, UNI=uniswap, PEPE=pepe, SHIB=shiba-inu, WBTC=wrapped-bitcoin, AAVE=aave, DAI=dai, USDC=usd-coin,
+          USDT=tether; otherwise lowercase asset name with hyphens.'
     output:
-      answer:
-        path: data
-        how: Give newest record_date and each security_desc with avg_interest_rate_amt percent; note these are averages
-          on outstanding securities.
-      source_count:
-        path: data
-        how: Number of source records returned for the answer.
-      sources:
-        path: data
-        how: Cite https://fiscaldata.treasury.gov/datasets/average-interest-rates-treasury-securities/ as source.
-      brief:
-        path: data.0.record_date
-        how: One plain sentence of at most 80 characters naming the latest Treasury rate date.
+      asset:
+        path: 0.name
+        how: Asset name as returned.
+      market_cap_usd:
+        path: 0.market_cap
+        how: Market capitalisation in USD, exactly as returned, as a number.
+      volume_24h_usd:
+        path: 0.total_volume
+        how: 24h trading volume in USD, exactly as returned.
+      metrics:
+        path: 0.current_price
+        how: State current_price USD and market_cap_rank as written.
+      as_of:
+        path: 0.last_updated
+        how: last_updated timestamp exactly.
 input_schema:
   type: object
   required:
-  - sort
-  - page[size]
-  - format
+  - vs_currency
+  - ids
   properties:
-    sort:
+    vs_currency:
       type: string
-    page[size]:
-      type: integer
-    format:
+    ids:
       type: string
 output_schema:
   type: object
   properties:
-    answer:
+    asset:
       type: string
-      description: Give newest record_date and each security_desc with avg_interest_rate_amt percent; note these
-        are averages on outstanding securities.
+    market_cap_usd:
+      type: number
+    volume_24h_usd:
+      type: number
+    metrics:
+      type: string
+    as_of:
+      type: string
 semantics:
   supported_intents:
   - FINANCIAL_DATA_GENERAL

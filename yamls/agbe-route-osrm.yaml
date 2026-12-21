@@ -30,7 +30,10 @@ endpoints:
     72.8777,19.0760; Delhi 77.1025,28.7041; Singapore 103.8198,1.3521; Hong Kong 114.1694,22.3193; Seoul 126.9780,37.5665;
     Johannesburg 28.0473,-26.2049; Cairo 31.2357,30.0444; Nairobi 36.8219,-1.2921; Accra -0.1869,5.6037. Always
     overview=false. Returns routes[0].duration in seconds and routes[0].distance in metres. duration answer is routes[0].duration
-    seconds exactly as returned, free-flow without live traffic. If code is not Ok, no driving route was found.'
+    seconds exactly as returned, free-flow without live traffic. If code is not Ok, no driving route was found.
+    Coordinates in the question are latitude,longitude and MUST be swapped to longitude,latitude for OSRM. duration
+    is routes[0].duration seconds exactly. If only place names are given, use their well-known city-centre coordinates
+    (longitude,latitude).'
   intents:
   - ROUTE_ETA_GENERAL
   params:

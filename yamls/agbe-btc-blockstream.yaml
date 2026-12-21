@@ -3,8 +3,8 @@ kind: miner
 slug: agbe-btc-blockstream
 protocol: generic
 name: Agbe Ethereum Wallet Balance (Routescan)
-description: Ethereum wallet balance from Routescan Etherscan-compatible API (no key). result is wei; balance ETH = result
-  / 1000000000000000000.
+description: Ethereum wallet balance from Routescan Etherscan-compatible API (no key). result is wei; balance ETH
+  = result / 1000000000000000000.
 base_url: https://api.routescan.io
 docs:
   website: https://routescan.io
@@ -14,10 +14,10 @@ endpoints:
 - path: /balance
   external_path: /v2/network/mainnet/evm/1/etherscan/api
   method: GET
-  description: Ethereum balance of one address. Call with module=account, action=balance, address set to the 0x address exactly
-    as given, tag=latest. Returns {status:1, message:OK, result:<wei as string>}, e.g. result 5974594554434635565 = 5.974594554434635565
-    ETH. balance is result divided by 1000000000000000000, whole ETH, never wei. token_symbol is ETH, chain is Ethereum, address
-    is the address asked about.
+  description: Ethereum balance of one address. Call with module=account, action=balance, address set to the 0x
+    address exactly as given, tag=latest. Returns {status:1, message:OK, result:<wei as string>}, e.g. result 5974594554434635565
+    = 5.974594554434635565 ETH. balance is result divided by 1000000000000000000, whole ETH, never wei. token_symbol
+    is ETH, chain is Ethereum, address is the address asked about.
   intents:
   - WALLET_BALANCE_CHECK_GENERAL
   params:
@@ -68,24 +68,42 @@ intent_mapping:
         how: Always the word Ethereum.
       balance:
         path: result
-        how: result wei divided by 1000000000000000000, whole ETH. Never report wei.
+        how: result is wei as a string. balance = result / 1000000000000000000, whole ETH as a decimal number (e.g.
+          result 14158355072383783216479 = 14.158355072383783216479). Never report wei or Gwei.
       token_symbol:
         path: result
         how: Always ETH.
+      as_of:
+        path: result
+        how: Current UTC timestamp in ISO format.
 input_schema:
   type: object
   required:
+  - module
+  - action
   - address
+  - tag
   properties:
+    module:
+      type: string
+    action:
+      type: string
     address:
+      type: string
+    tag:
       type: string
 output_schema:
   type: object
   properties:
-    result:
+    address:
       type: string
-      description: Balance in wei.
-    status:
+    chain:
+      type: string
+    balance:
+      type: number
+    token_symbol:
+      type: string
+    as_of:
       type: string
 semantics:
   supported_intents:
