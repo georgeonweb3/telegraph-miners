@@ -2,45 +2,44 @@ version: '1'
 kind: miner
 slug: agbe-mining-mempool
 protocol: generic
-name: Agbe Bitcoin Mining Hashrate (mempool.space)
-description: 'Bitcoin network hashrate and difficulty from mempool.space (no key): daily avgHashrate for the last
-  3 days and current difficulty.'
-base_url: https://mempool.space
+name: Agbe Bitcoin Hashprice (D-Central)
+description: 'Live Bitcoin hashprice from the D-Central keyless API (CC BY 4.0, recomputed from mempool.space difficulty/fees
+  and CoinGecko BTC price): fee-inclusive USD per PH/s per day, BTC/USD, network hashrate EH/s and block height.'
+base_url: https://d-central.tech
 docs:
-  website: https://mempool.space
-  documentation: https://mempool.space/docs/api/rest
+  website: https://d-central.tech/hashprice/
+  documentation: https://d-central.tech/data/api/
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /api/v1/mining/hashrate/3d
-  external_path: /api/v1/mining/hashrate/3d
+- path: /wp-json/dc/v1/hashprice
+  external_path: /wp-json/dc/v1/hashprice
   method: GET
-  description: Bitcoin mining hashrate and difficulty, no parameters. Returns hashrates[] (timestamp, avgHashrate
-    in hashes/second), currentHashrate (hashes/second, e.g. 919651096358402800000 = 919.65 EH/s) and currentDifficulty
-    (e.g. 134676186573113.9). Answer stating currentHashrate converted to EH/s (divide by 1e18, two decimals), currentDifficulty
-    exactly as returned, and the 3-day avgHashrate trend in EH/s. Hashprice per TH in currency is derived from these,
-    not returned; never invent a currency hashprice, state hashrate and difficulty instead.
+  description: 'Live Bitcoin hashprice, no parameters. Returns hashprice{usd_ph_fees (fee-inclusive USD per PH/s
+    per day, e.g. 21.17), btc_usd (e.g. 45009), network_hashrate_ehs, block_height, difficulty}. hashprice_sats_per_ph_day
+    = usd_ph_fees divided by btc_usd, times 100000000. Example: 21.17 / 45009 = 0.00047036 BTC, times 100000000
+    = 47036 sats. Report that number. hashprice_usd_per_ph_day is usd_ph_fees exactly; block_height is hashprice.block_height;
+    hashrate_eh_s is network_hashrate_ehs.'
   intents:
   - MINING_HASHPRICE_VERIFY_GENERAL
   params: {}
 intent_mapping:
   MINING_HASHPRICE_VERIFY_GENERAL:
-    endpoint: /api/v1/mining/hashrate/3d
+    endpoint: /wp-json/dc/v1/hashprice
     input: {}
     output:
       hashprice_sats_per_ph_day:
-        path: currentHashrate
-        how: 'Compute hashprice in satoshis per PH/s per day: daily subsidy sats = 144 blocks x 3.125 BTC x 100000000
-          = 45000000000; hashrate in PH/s = currentHashrate / 1e15; hashprice = 45000000000 / (currentHashrate/1e15).
-          Report that number (about 40000-60000). Fees excluded.'
+        path: hashprice.usd_ph_fees
+        how: usd_ph_fees / btc_usd x 100000000. Example 21.17/45009x100000000=47036. Report that number of satoshis
+          per PH/s per day.
       block_height:
-        path: currentDifficulty
-        how: The block height asked about, exactly as given, as an integer.
+        path: hashprice.block_height
+        how: hashprice.block_height exactly, as an integer.
       hashrate_eh_s:
-        path: currentHashrate
-        how: currentHashrate / 1e18, EH/s, two decimals.
+        path: hashprice.network_hashrate_ehs
+        how: network_hashrate_ehs exactly, EH/s.
       hashprice_usd_per_ph_day:
-        path: currentHashrate
-        how: 'hashprice_sats_per_ph_day converted at roughly 45000 USD per BTC: sats/1e8 x 45000. Approximate.'
+        path: hashprice.usd_ph_fees
+        how: usd_ph_fees exactly, USD per PH/s per day.
 input_schema:
   type: object
   required: []

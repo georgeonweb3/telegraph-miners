@@ -14,13 +14,17 @@ endpoints:
 - path: /v1/forecast
   external_path: /v1/forecast
   method: GET
-  description: Daily weather forecast for one place. Call with latitude and longitude decimal degrees (London 51.51,-0.13;
-    Lagos 6.52,3.37; New York 40.71,-74.01; Tokyo 35.68,139.69; Karachi 24.86,67.00; Paris 48.85,2.35; Dubai 25.20,55.27;
-    Nairobi -1.29,36.82; Accra 5.60,-0.19; Johannesburg -26.20,28.05), daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,
-    forecast_days=3, timezone=auto. Returns daily.time[], daily.temperature_2m_max[], daily.temperature_2m_min[]
-    in degrees Celsius and daily.precipitation_probability_max[] in percent, aligned by index. Report each date
-    with its max, min and rain probability exactly as returned. daily also includes weather_code (WMO code) aligned
-    by index. Report temp_max_c/temp_min_c/precipitation_probability_pct for the day asked (index 0 today, 1 tomorrow).
+  description: 'Daily weather forecast for one place over the requested window. latitude/longitude decimal degrees
+    (London 51.51,-0.13; Lagos 6.52,3.37; New York 40.71,-74.01; Tokyo 35.68,139.69; Karachi 24.86,67.00; Paris
+    48.85,2.35; Dubai 25.20,55.27; Nairobi -1.29,36.82; Accra 5.60,-0.19; Johannesburg -26.20,28.05; Berlin 52.52,13.40;
+    Sydney -33.87,151.21; Toronto 43.65,-79.38; Mumbai 19.08,72.88; Singapore 1.35,103.82; Cairo 30.04,31.24; Los
+    Angeles 34.05,-118.24; Chicago 41.88,-87.63; Madrid 40.42,-3.70; Rome 41.90,12.50; otherwise the place''s well-known
+    coordinates). daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code, forecast_days=7,
+    timezone=auto. Returns daily.time[], daily.temperature_2m_max[], daily.temperature_2m_min[] in Celsius and daily.precipitation_probability_max[]
+    percent, aligned by index, index 0 today. temp_max_c is the HIGHEST temperature_2m_max over the window: window_hours
+    24 or less = index 0 only; 48 = highest of index 0-1; 72 = highest of index 0-2; 96 = index 0-3; 120 = index
+    0-4; 144 = index 0-5; 168 or more = index 0-6. temp_min_c is the LOWEST temperature_2m_min over the same indexes.
+    precipitation_probability_pct is the highest precipitation_probability_max over the same indexes.'
   intents:
   - WEATHER_FORECAST_GENERAL
   params:
@@ -30,22 +34,22 @@ endpoints:
         type: number
         intents:
         - '*'
-        description: Latitude decimal degrees, e.g. 51.51 for London, 6.52 for Lagos.
+        description: Latitude decimal degrees of the place.
       - name: longitude
         type: number
         intents:
         - '*'
-        description: Longitude decimal degrees, e.g. -0.13 for London, 3.37 for Lagos.
+        description: Longitude decimal degrees of the place.
       - name: daily
         type: string
         intents:
         - '*'
-        description: Always temperature_2m_max,temperature_2m_min,precipitation_probability_max.
+        description: Always temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code.
       - name: forecast_days
         type: integer
         intents:
         - '*'
-        description: Always 3.
+        description: Always 7.
       - name: timezone
         type: string
         intents:
@@ -56,43 +60,49 @@ intent_mapping:
     endpoint: /v1/forecast
     input:
       latitude:
-        from: question
-        how: 'Latitude of the named place: London 51.51, Lagos 6.52, New York 40.71, Tokyo 35.68, Karachi 24.86,
-          Paris 48.85, Dubai 25.20, Nairobi -1.29, Accra 5.60, Johannesburg -26.20; otherwise best-known latitude.'
+        from: location
+        how: Latitude of the named place (London 51.51,-0.13; Lagos 6.52,3.37; New York 40.71,-74.01; Tokyo 35.68,139.69;
+          Karachi 24.86,67.00; Paris 48.85,2.35; Dubai 25.20,55.27; Nairobi -1.29,36.82; Accra 5.60,-0.19; Johannesburg
+          -26.20,28.05; Berlin 52.52,13.40; Sydney -33.87,151.21; Toronto 43.65,-79.38; Mumbai 19.08,72.88; Singapore
+          1.35,103.82; Cairo 30.04,31.24; Los Angeles 34.05,-118.24; Chicago 41.88,-87.63; Madrid 40.42,-3.70; Rome
+          41.90,12.50); otherwise its well-known latitude.
       longitude:
-        from: question
-        how: 'Longitude of the named place: London -0.13, Lagos 3.37, New York -74.01, Tokyo 139.69, Karachi 67.00,
-          Paris 2.35, Dubai 55.27, Nairobi 36.82, Accra -0.19, Johannesburg 28.05; otherwise best-known longitude.'
+        from: location
+        how: Longitude of the named place (London 51.51,-0.13; Lagos 6.52,3.37; New York 40.71,-74.01; Tokyo 35.68,139.69;
+          Karachi 24.86,67.00; Paris 48.85,2.35; Dubai 25.20,55.27; Nairobi -1.29,36.82; Accra 5.60,-0.19; Johannesburg
+          -26.20,28.05; Berlin 52.52,13.40; Sydney -33.87,151.21; Toronto 43.65,-79.38; Mumbai 19.08,72.88; Singapore
+          1.35,103.82; Cairo 30.04,31.24; Los Angeles 34.05,-118.24; Chicago 41.88,-87.63; Madrid 40.42,-3.70; Rome
+          41.90,12.50); otherwise its well-known longitude.
       daily:
         from: const
         value: temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code
       forecast_days:
         from: const
-        value: 3
+        value: 7
       timezone:
         from: const
         value: auto
     output:
       location:
         path: timezone
-        how: The place asked about, exactly as named in the question.
+        how: The place asked about, exactly as named.
       when:
         path: daily.time
-        how: 'The forecast date used: daily.time[0] for today/next 24 hours, daily.time[1] if tomorrow is asked.'
+        how: The window asked about, e.g. next 24 hours, with daily.time[0] date.
       temp_max_c:
         path: daily.temperature_2m_max
-        how: 'Forecast high in Celsius for the date asked: index 0 today, index 1 tomorrow. Exactly as returned,
-          as a number.'
+        how: Highest daily.temperature_2m_max over the window indexes (24h=index0, 48h=index0-1, 72h=index0-2, 96h=index0-3,
+          120h=index0-4, 144h=index0-5, 168h+=index0-6), as a number.
       temp_min_c:
         path: daily.temperature_2m_min
-        how: Forecast low in Celsius, same index as temp_max_c, as a number.
+        how: Lowest daily.temperature_2m_min over the same window indexes, as a number.
       precipitation_probability_pct:
         path: daily.precipitation_probability_max
-        how: Peak precipitation probability percent, same index, as a number.
+        how: Highest precipitation_probability_max over the same window indexes, as a number.
       condition:
         path: daily.weather_code
-        how: 'Plain words for the weather_code at the same index: 0 clear, 1-3 partly cloudy/overcast, 45/48 fog,
-          51-57 drizzle, 61-67 rain, 71-77 snow, 80-82 rain showers, 95-99 thunderstorm.'
+        how: 'Plain words for weather_code[0]: 0 clear, 1-3 partly cloudy/overcast, 45/48 fog, 51-57 drizzle, 61-67
+          rain, 71-77 snow, 80-82 rain showers, 95-99 thunderstorm.'
 input_schema:
   type: object
   required:

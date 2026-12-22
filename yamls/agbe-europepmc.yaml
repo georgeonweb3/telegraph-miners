@@ -13,9 +13,10 @@ endpoints:
 - path: /works
   external_path: /works
   method: GET
-  description: Search scholarly works. query=topic keywords, rows=5, select=title,DOI,published. Returns message.total-results
-    and message.items[] each with title (list, first item is the title), DOI and published date-parts. Answer naming
-    papers by title and DOI; total_matches is message.total-results.
+  description: Search scholarly works. query=topic keywords, rows=3, select=title,DOI,published. Returns message.total-results
+    and message.items[] each with title (list, first item is the title), DOI and published date-parts. answer names
+    each paper by title[0] and DOI; paper_titles are title[0] values in order; dois are DOI values in the same order;
+    total_matches is message.total-results exactly.
   intents:
   - ACADEMIC_SEARCH_GENERAL
   params:
@@ -30,7 +31,7 @@ endpoints:
         type: integer
         intents:
         - '*'
-        description: Always 5.
+        description: Always 3.
       - name: select
         type: string
         intents:
@@ -45,7 +46,7 @@ intent_mapping:
         how: Topic keywords, e.g. CRISPR gene editing.
       rows:
         from: const
-        value: 5
+        value: 3
       select:
         from: const
         value: title,DOI,published
@@ -61,7 +62,7 @@ intent_mapping:
         how: DOI of each item, same order.
       total_matches:
         path: message.total-results
-        how: Total matching papers, as an integer.
+        how: message.total-results exactly, as an integer.
       brief:
         path: message.total-results
         how: One plain sentence of at most 80 characters stating how many papers match.

@@ -14,10 +14,11 @@ endpoints:
 - path: /api/ais/v1/locations
   external_path: /api/ais/v1/locations
   method: GET
-  description: 'Live AIS position telemetry for one vessel by MMSI (9 digits, e.g. 230629000). Returns GeoJSON features[0]:
-    geometry.coordinates [longitude, latitude], properties sog (speed over ground, knots), cog (course over ground,
-    degrees), timestampExternal (epoch ms), mmsi. speed_knots is sog, latitude is coordinates[1], longitude is coordinates[0],
-    course_deg is cog, observed_at is timestampExternal converted to ISO UTC.'
+  description: 'Live AIS position telemetry for one vessel by MMSI (9 digits). Returns GeoJSON features[0]: geometry.coordinates
+    [longitude, latitude], properties sog (speed over ground, knots), cog (course over ground, degrees), timestampExternal
+    (epoch ms), mmsi. speed_knots is sog exactly, latitude is coordinates[1], longitude is coordinates[0], course_deg
+    is cog exactly, observed_at is timestampExternal converted to ISO UTC. Coverage is Finnish/Baltic waters; report
+    only the returned feature.'
   intents:
   - VESSEL_TELEMETRY_VERIFY_GENERAL
   params:
@@ -34,23 +35,27 @@ intent_mapping:
     input:
       mmsi:
         from: vessel
-        how: MMSI digits exactly as given; if a vessel name is given use its known MMSI (Viking Grace 230629000).
+        how: 'MMSI digits exactly as given. Vessel names: Viking Grace 230629000, Viking Glory 230695000, Finlandia
+          230114000, Silja Serenade 230273000, Silja Symphony 230299000, Baltic Princess 230588000, Gabriella 230197000,
+          Viking XPRS 230618000, Megastar 230986000, MyStar 230997000, Tallink Silja Europa 276807000, Amorella
+          230193000, Rosella 230178000, Eckerö 230145000, Finnlines Finnstar 230639000, Finnmaid 230631000, Finnlady
+          230630000.'
     output:
       vessel:
         path: features.0.properties.mmsi
-        how: Vessel MMSI/name as asked.
+        how: Vessel name or MMSI as asked.
       speed_knots:
         path: features.0.properties.sog
-        how: Speed over ground in knots, exactly, as a number.
+        how: sog exactly, knots, as a number.
       latitude:
         path: features.0.geometry.coordinates
-        how: coordinates[1], latitude decimal degrees.
+        how: coordinates[1], latitude decimal degrees, as a number.
       longitude:
         path: features.0.geometry.coordinates
-        how: coordinates[0], longitude decimal degrees.
+        how: coordinates[0], longitude decimal degrees, as a number.
       course_deg:
         path: features.0.properties.cog
-        how: Course over ground in degrees, exactly.
+        how: cog exactly, degrees, as a number.
       observed_at:
         path: features.0.properties.timestampExternal
         how: timestampExternal epoch milliseconds converted to ISO UTC datetime.

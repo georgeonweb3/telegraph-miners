@@ -35,7 +35,7 @@ intent_mapping:
     endpoint: /alerts/active
     input:
       point:
-        from: question
+        from: location
         how: 'Convert the named US place to lat,lon: Houston 29.76,-95.37; Miami 25.76,-80.19; Chicago 41.88,-87.63;
           New York 40.71,-74.01; Los Angeles 34.05,-118.24; Dallas 32.78,-96.80; Atlanta 33.75,-84.39; Seattle 47.61,-122.33;
           Denver 39.74,-104.99; Phoenix 33.45,-112.07; otherwise best-known coordinates of the named US place.'

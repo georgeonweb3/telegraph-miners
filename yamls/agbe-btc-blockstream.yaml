@@ -14,10 +14,12 @@ endpoints:
 - path: /balance
   external_path: /v2/network/mainnet/evm/1/etherscan/api
   method: GET
-  description: Ethereum balance of one address. Call with module=account, action=balance, address set to the 0x
-    address exactly as given, tag=latest. Returns {status:1, message:OK, result:<wei as string>}, e.g. result 5974594554434635565
-    = 5.974594554434635565 ETH. balance is result divided by 1000000000000000000, whole ETH, never wei. token_symbol
-    is ETH, chain is Ethereum, address is the address asked about.
+  description: 'Ethereum balance of one address. module=account, address=0x address exactly, tag=latest. Native
+    ETH: action=balance, result is wei; balance is result with the decimal point moved 18 places left (e.g. result
+    5992136703148751223 = 5.992136703148751223 ETH). ERC-20 token given as a 0x contract address: action=tokenbalance,
+    contractaddress=that contract, result is the token''s smallest unit; balance is result with the decimal point
+    moved left by the token''s decimals (USDC/USDT 6, most others 18). token_symbol is ETH for native, otherwise
+    the token symbol asked. chain is Ethereum.'
   intents:
   - WALLET_BALANCE_CHECK_GENERAL
   params:
@@ -32,17 +34,22 @@ endpoints:
         type: string
         intents:
         - '*'
-        description: Always balance.
+        description: balance for native ETH, tokenbalance for an ERC-20 contract.
       - name: address
         type: string
         intents:
         - '*'
-        description: Ethereum 0x address, 42 characters, exactly as given.
+        description: Ethereum 0x address exactly.
       - name: tag
         type: string
         intents:
         - '*'
         description: Always latest.
+      - name: contractaddress
+        type: string
+        intents:
+        - '*'
+        description: ERC-20 contract address, or the zero address for native ETH.
 intent_mapping:
   WALLET_BALANCE_CHECK_GENERAL:
     endpoint: /balance
@@ -51,31 +58,31 @@ intent_mapping:
         from: const
         value: account
       action:
-        from: const
-        value: balance
+        from: token
+        how: tokenbalance if token is a 0x contract address; otherwise balance.
       address:
         from: address
-        how: 0x Ethereum address exactly as given. Chain is Ethereum mainnet.
+        how: 0x Ethereum address exactly as given.
       tag:
         from: const
         value: latest
+      contractaddress:
+        from: token
+        how: Token contract address if token is a 0x contract; otherwise 0x0000000000000000000000000000000000000000.
     output:
       address:
         path: result
         how: The address asked about, exactly as given.
       chain:
         path: result
-        how: Always the word Ethereum.
+        how: The chain asked about, exactly as given.
       balance:
         path: result
-        how: result is wei as a string. balance = result / 1000000000000000000, whole ETH as a decimal number (e.g.
-          result 14158355072383783216479 = 14.158355072383783216479). Never report wei or Gwei.
+        how: result with decimal point moved left 18 places for native ETH (result 5992136703148751223 = 5.992136703148751223),
+          or by the token decimals for ERC-20 (USDC/USDT 6). Whole units as a decimal number, never wei.
       token_symbol:
         path: result
-        how: Always ETH.
-      as_of:
-        path: result
-        how: Current UTC timestamp in ISO format.
+        how: ETH for native balance, otherwise the token symbol asked.
 input_schema:
   type: object
   required:
@@ -83,6 +90,7 @@ input_schema:
   - action
   - address
   - tag
+  - contractaddress
   properties:
     module:
       type: string
@@ -91,6 +99,8 @@ input_schema:
     address:
       type: string
     tag:
+      type: string
+    contractaddress:
       type: string
 output_schema:
   type: object
@@ -102,8 +112,6 @@ output_schema:
     balance:
       type: number
     token_symbol:
-      type: string
-    as_of:
       type: string
 semantics:
   supported_intents:

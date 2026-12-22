@@ -2,43 +2,44 @@ version: '1'
 kind: miner
 slug: agbe-iss-telemetry
 protocol: generic
-name: Agbe ISS Telemetry (Open Notify)
-description: 'Live International Space Station position telemetry from Open Notify (no key): iss_position latitude/longitude
-  and timestamp.'
-base_url: http://api.open-notify.org
+name: Agbe ISS Telemetry (Where The ISS At)
+description: 'Live International Space Station telemetry from wheretheiss.at (no key): latitude, longitude, altitude
+  km, velocity km/h, visibility and timestamp.'
+base_url: https://api.wheretheiss.at
 docs:
-  website: http://open-notify.org
-  documentation: http://open-notify.org/Open-Notify-API/ISS-Location-Now/
+  website: https://wheretheiss.at
+  documentation: https://wheretheiss.at/w/developer
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /iss-now.json
-  external_path: /iss-now.json
+- path: /v1/satellites/25544
+  external_path: /v1/satellites/25544
   method: GET
-  description: Current position of the International Space Station. No parameters. Returns timestamp (Unix seconds),
-    message success, and iss_position{latitude, longitude} as decimal-degree strings. Answer with latitude and longitude
-    exactly as returned and the timestamp converted to UTC. The station moves about 7.66 km/s, so the position is
-    valid only at that timestamp; say so.
+  description: 'Current ISS telemetry, no parameters. Returns name iss, latitude and longitude in decimal degrees,
+    altitude in kilometres, velocity in km/h, visibility, timestamp Unix seconds, units kilometres. value is the
+    metric asked: latitude, longitude, altitude or velocity, exactly as returned as a number; unit is degrees for
+    latitude/longitude, kilometres for altitude, km/h for velocity. observed_at is timestamp converted to ISO UTC.
+    The station moves about 7.66 km/s, so the reading is valid only at that timestamp.'
   intents:
   - SENSOR_TELEMETRY_VERIFY_GENERAL
   params: {}
 intent_mapping:
   SENSOR_TELEMETRY_VERIFY_GENERAL:
-    endpoint: /iss-now.json
+    endpoint: /v1/satellites/25544
     input: {}
     output:
       sensor:
-        path: iss_position
+        path: name
         how: The sensor asked about, exactly as given (ISS).
       metric:
-        path: iss_position
-        how: The metric asked about, exactly as given (latitude or longitude).
+        path: latitude
+        how: The metric asked about, exactly as given (latitude, longitude, altitude or velocity).
       value:
-        path: iss_position
-        how: 'Numeric value of the metric asked: iss_position.latitude if latitude is asked, iss_position.longitude
-          if longitude is asked. Exactly as returned, as a number.'
+        path: latitude
+        how: 'Numeric value of the metric asked: latitude, longitude, altitude or velocity field, exactly as returned,
+          as a number.'
       unit:
-        path: iss_position
-        how: Always degrees.
+        path: units
+        how: degrees for latitude/longitude, kilometres for altitude, km/h for velocity.
       observed_at:
         path: timestamp
         how: timestamp Unix seconds converted to ISO UTC datetime.

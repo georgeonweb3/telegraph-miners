@@ -15,14 +15,14 @@ endpoints:
 - path: /api/v1/documents.json
   external_path: /api/v1/documents.json
   method: GET
-  description: 'Search US Federal Register documents (rules, proposed rules, notices) for a company, product or
-    concern in a period. conditions[term] is short keywords (e.g. stablecoin, climate disclosure, PFAS, or a company
-    name) with no period words. conditions[publication_date][gte] is the period start date YYYY-MM-DD (last 12 months
+  description: Search US Federal Register documents (rules, proposed rules, notices) for a company, product or concern
+    in a period. conditions[term] is short keywords (e.g. stablecoin, climate disclosure, PFAS, or a company name)
+    with no period words. conditions[publication_date][gte] is the period start date YYYY-MM-DD (last 12 months
     or last year = today minus 12 months; last 6 months = minus 6; last 90 days = minus 90 days; last 30 days =
-    minus 30 days). per_page=3, order=newest. Returns description, count (documents matching in the period; 10000
-    means at least 10000, filing_count is count) and results newest first with title, type, publication_date, html_url.
-    Only report documents in results, urls are their html_url in the same order. fields[] must be sent four times:
-    title, html_url, publication_date, type, to keep the response small.'
+    minus 30 days; last 5 years = minus 5 years). per_page=3, order=newest. Returns count (documents matching in
+    the period; filing_count is count exactly) and results newest first with title, type, publication_date, html_url,
+    abstract. filings are the result titles newest first; urls are their html_url in the same order. Only report
+    documents in results.
   intents:
   - REGULATORY_FILING_MONITOR_GENERAL
   params:
@@ -48,11 +48,6 @@ endpoints:
         intents:
         - '*'
         description: Always newest.
-      - name: fields[]
-        type: string
-        intents:
-        - '*'
-        description: 'Send four times: title, html_url, publication_date, type.'
 input_schema:
   type: object
   required:
@@ -103,23 +98,20 @@ intent_mapping:
       conditions[publication_date][gte]:
         from: period
         how: 'Period start YYYY-MM-DD: last 12 months/year = today minus 12 months; 6 months minus 6; 90 days minus
-          90; 30 days minus 30.'
+          90; 30 days minus 30; 5 years minus 5 years.'
       per_page:
         from: const
         value: 3
       order:
         from: const
         value: newest
-      fields[]:
-        from: const
-        value: title
     output:
       entity:
         path: results
         how: The entity searched, exactly as asked.
       filing_count:
         path: count
-        how: count of matching documents in the period, as a number. 10000 means at least 10000.
+        how: count exactly, as a number.
       filings:
         path: results
         how: title of each result, newest first.

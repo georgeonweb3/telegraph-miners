@@ -2,105 +2,86 @@ version: '1'
 kind: miner
 slug: agbe-fact-wikipedia
 protocol: generic
-name: Agbe Fact Check (Wikipedia Search)
-description: 'Fact lookup from Wikipedia search (no key): ranked article titles and snippets for the claim topic;
-  answer only from returned snippets, cite article URLs.'
-base_url: https://en.wikipedia.org
+name: Agbe Fact Check (DuckDuckGo)
+description: 'Fact check from DuckDuckGo instant answers (no key): encyclopedic abstract, answer and related topics
+  for the claim, with source URLs.'
+base_url: https://api.duckduckgo.com
 docs:
-  website: https://en.wikipedia.org
-  documentation: https://en.wikipedia.org/api/rest_v1/
+  website: https://duckduckgo.com
+  documentation: https://duckduckgo.com/api
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /w/api.php
-  external_path: /w/api.php
+- path: /
+  external_path: /
   method: GET
-  description: 'Search Wikipedia for the fact or claim topic. Call with action=query, list=search, srsearch set
-    to short keywords extracted from the question (e.g. photosynthesis oxygen, capital of Nigeria, Ada Lovelace
-    first programmer), format=json, srlimit=5. Returns query.searchinfo.totalhits and query.search[] each with title,
-    snippet and pageid. Answer the fact question directly in one paragraph using only the returned titles and snippets:
-    state the key fact plainly first, then name the article it came from. Cite https://en.wikipedia.org/wiki/<title_with_underscores>.
-    Never invent a fact not in the snippets.'
+  description: 'Check a claim. q=the claim as a short statement (e.g. the earth is flat, vaccines cause autism),
+    format=json, no_html=1. Returns Abstract/AbstractText (encyclopedic summary), AbstractURL, Answer, Heading,
+    RelatedTopics[] with Text and FirstURL, and Results[]. Judge the claim only from AbstractText and RelatedTopics
+    Text: if the abstract says the claim is disproven/false/a myth, verdict is False; if it confirms the claim,
+    True; if partly, Mixed; if AbstractText is empty and topics do not settle it, Unverified. Reasoning quotes what
+    the abstract establishes. Sources are AbstractURL plus RelatedTopics FirstURL values.'
   intents:
   - FACT_CHECK_GENERAL
   params:
     query:
       required:
-      - name: action
+      - name: q
         type: string
         intents:
         - '*'
-        description: Always query.
-      - name: list
-        type: string
-        intents:
-        - '*'
-        description: Always search.
-      - name: srsearch
-        type: string
-        intents:
-        - '*'
-        description: Short search keywords extracted from the question, e.g. photosynthesis oxygen.
+        description: Short claim-topic keywords.
       - name: format
         type: string
         intents:
         - '*'
         description: Always json.
-      - name: srlimit
+      - name: no_html
         type: integer
         intents:
         - '*'
-        description: Always 5.
+        description: Always 1.
 intent_mapping:
   FACT_CHECK_GENERAL:
-    endpoint: /w/api.php
+    endpoint: /
     input:
-      action:
-        from: const
-        value: query
-      list:
-        from: const
-        value: search
-      srsearch:
-        from: question
-        how: Short search keywords only, the claim topic; not the whole question sentence.
+      q:
+        from: claim
+        how: The claim as a short statement, e.g. the earth is flat, vaccines cause autism, humans landed on the
+          moon.
       format:
         from: const
         value: json
-      srlimit:
+      no_html:
         from: const
-        value: 5
+        value: 1
     output:
       claim:
-        path: query.search
+        path: AbstractText
         how: The claim checked, exactly as asked.
       verdict:
-        path: query.search
-        how: 'Exactly one of: True, Mostly True, Mixed, Misleading, Mostly False, False, Unverified. Judge only
-          from returned titles/snippets; use Unverified if snippets do not settle it.'
+        path: AbstractText
+        how: 'Exactly one of: True, Mostly True, Mixed, Misleading, Mostly False, False, Unverified. False if the
+          abstract calls it disproven/false/myth/conspiracy; True if it confirms it; Unverified only if AbstractText
+          is empty and RelatedTopics do not settle it.'
       reasoning:
-        path: query.search
-        how: One paragraph explaining the verdict from the returned snippets only, naming the article relied on.
+        path: AbstractText
+        how: One paragraph from AbstractText and RelatedTopics Text only, stating the key fact that decides the
+          verdict.
       sources:
-        path: query.search
-        how: 'One URL per article: https://en.wikipedia.org/wiki/ plus title with underscores.'
+        path: RelatedTopics
+        how: AbstractURL first, then RelatedTopics FirstURL values, as URLs.
 input_schema:
   type: object
   required:
-  - action
-  - list
-  - srsearch
+  - q
   - format
-  - srlimit
+  - no_html
   properties:
-    action:
-      type: string
-    list:
-      type: string
-    srsearch:
+    q:
       type: string
     format:
       type: string
-    srlimit:
+    no_html:
       type: integer
 output_schema:
   type: object

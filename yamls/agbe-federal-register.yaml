@@ -2,102 +2,94 @@ version: '1'
 kind: miner
 slug: agbe-federal-register
 protocol: generic
-name: Agbe Research Search (Wikipedia)
-description: 'General research answers grounded in Wikipedia search (no key): one-paragraph answer with cited article
-  sources.'
-base_url: https://en.wikipedia.org
+name: Agbe Research Search (Europe PMC)
+description: 'Research answers grounded in Europe PMC scholarly search (no key): ranked papers with titles, DOIs
+  and publication years for the question.'
+base_url: https://www.ebi.ac.uk
 docs:
-  website: https://www.federalregister.gov
-  documentation: https://www.federalregister.gov/developers/documentation/api/v1
+  website: https://europepmc.org
+  documentation: https://europepmc.org/RestfulWebService
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /w/api.php
-  external_path: /w/api.php
+- path: /europepmc/webservices/rest/search
+  external_path: /europepmc/webservices/rest/search
   method: GET
-  description: Search Wikipedia for the research question. action=query, list=search, srsearch=short keywords, format=json,
-    srlimit=5. Returns query.search[] title/snippet and searchinfo.totalhits. answer is one paragraph answering
-    the question from snippets only; source_count is number of articles cited (at most 5); sources are article URLs.
+  description: Search scholarly literature for the research question. query=short keywords, format=json, pageSize=5,
+    resultType=lite. Returns hitCount and resultList.result[] each with title, doi, pubYear, authorString. Answer
+    the question in one paragraph naming the most relevant papers by title and year; source_count is the number
+    of papers you cite (at most 5), sources are https://doi.org/<doi> for each cited paper with a doi. Never invent
+    a paper.
   intents:
   - RESEARCH_QUERY_GENERAL
   params:
     query:
       required:
-      - name: action
+      - name: query
         type: string
         intents:
         - '*'
-        description: Always query.
-      - name: list
-        type: string
-        intents:
-        - '*'
-        description: Always search.
-      - name: srsearch
-        type: string
-        intents:
-        - '*'
-        description: Short keywords.
+        description: Short research keywords.
       - name: format
         type: string
         intents:
         - '*'
         description: Always json.
-      - name: srlimit
+      - name: pageSize
         type: integer
         intents:
         - '*'
         description: Always 5.
+      - name: resultType
+        type: string
+        intents:
+        - '*'
+        description: Always lite.
 intent_mapping:
   RESEARCH_QUERY_GENERAL:
-    endpoint: /w/api.php
+    endpoint: /europepmc/webservices/rest/search
     input:
-      action:
-        from: const
-        value: query
-      list:
-        from: const
-        value: search
-      srsearch:
+      query:
         from: question
         how: Short keywords from the research question.
       format:
         from: const
         value: json
-      srlimit:
+      pageSize:
         from: const
         value: 5
+      resultType:
+        from: const
+        value: lite
     output:
       answer:
-        path: query.search
-        how: One paragraph answering the question from returned titles/snippets only.
+        path: resultList.result
+        how: One paragraph answering the question, naming the most relevant papers by title and pubYear. Only papers
+          returned.
       source_count:
-        path: query.search
-        how: Number of articles cited, at most 5.
+        path: resultList.result
+        how: Number of papers cited, at most 5.
       sources:
-        path: query.search
-        how: 'One URL per article: https://en.wikipedia.org/wiki/ plus title with underscores.'
+        path: resultList.result
+        how: https://doi.org/ plus doi for each cited paper that has one.
       brief:
-        path: query.search.0.title
+        path: hitCount
         how: One plain sentence of at most 80 characters answering the question.
 input_schema:
   type: object
   required:
-  - action
-  - list
-  - srsearch
+  - query
   - format
-  - srlimit
+  - pageSize
+  - resultType
   properties:
-    action:
-      type: string
-    list:
-      type: string
-    srsearch:
+    query:
       type: string
     format:
       type: string
-    srlimit:
+    pageSize:
       type: integer
+    resultType:
+      type: string
 output_schema:
   type: object
   properties:

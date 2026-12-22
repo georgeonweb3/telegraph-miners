@@ -14,9 +14,10 @@ endpoints:
 - path: /balance
   external_path: /v2/network/mainnet/evm/1/etherscan/api
   method: GET
-  description: Native balance for one Ethereum address. module=account, action=balance, address=0x address, tag=latest.
-    Returns result = balance in wei as a string. balance_gwei is result divided by 1000000000 (1 ETH = 1000000000
-    Gwei), as a number. Report address and block as asked; chain Ethereum.
+  description: 'Native balance for one Ethereum address. module=account, action=balance, address=0x address, tag=latest.
+    Returns result = balance in wei as a string. balance_gwei is result with the decimal point moved 9 places left
+    (divide by 1000000000): e.g. result 5992136703148751223 wei = 5992136703.148751223 Gwei. Report address, block
+    and chain exactly as asked.'
   intents:
   - ONCHAIN_METRIC_VERIFY_GENERAL
   params:
@@ -61,7 +62,8 @@ intent_mapping:
     output:
       balance_gwei:
         path: result
-        how: result wei divided by 1000000000, balance in Gwei, as a number.
+        how: result wei with decimal point moved 9 places left, balance in Gwei as a number. Example result 5992136703148751223
+          = 5992136703.148751223.
       address:
         path: result
         how: The address asked about, exactly.
@@ -70,7 +72,7 @@ intent_mapping:
         how: The block asked about, exactly as given.
       chain:
         path: result
-        how: Always the word ethereum.
+        how: The chain asked about, exactly as given.
 input_schema:
   type: object
   required:

@@ -14,11 +14,14 @@ endpoints:
 - path: /indicator
   external_path: /v2/country/{country}/indicator/{indicator}
   method: GET
-  description: Unemployment rate for one country. country=ISO code (US, GB, DE, FR, JP, NG, IN, BR, CA, AU, ZA,
-    KE, ES, IT, MX, KR, CN, TR, PL, NL, SE, CH, NO, DK, IE, PT, GR, CZ, HU, AR, CL, CO, PE, EG, MA, GH, ET, ID,
-    TH, VN, PH, MY, SG, NZ, PK, BD, LK, UA, RO, IL, SA, AE, QA, KW; default US). indicator is always SL.UEM.TOTL.ZS
-    (unemployment, % of total labour force). format=json, mrv=30. Returns [meta,[entries newest first]] with date
-    (year) and value. rate_pct is the value for the year asked, or first non-null for latest.
+  description: Unemployment rate (% of total labour force, World Bank SL.UEM.TOTL.ZS) for one country in one year.
+    country=ISO code (US, GB, DE, FR, JP, NG, IN, BR, CA, AU, ZA, KE, ES, IT, MX, KR, CN, TR, PL, NL, SE, CH, NO,
+    DK, IE, PT, GR, CZ, HU, AR, CL, CO, PE, EG, MA, GH, ET, ID, TH, VN, PH, MY, SG, NZ, PK, BD, LK, UA, RO, IL,
+    SA, AE, QA, KW, RU, VE, IQ, IR, DZ, AO, CM, CI, SN, TZ, UG, ZM, ZW, MZ, MG, ML, BF, NE, TD, SO, SD, LY, TN,
+    JO, LB, YE, OM, BH, CY, MT, IS, LU, BE, AT, FI, EE, LV, LT, SK, SI, HR, BG, RS, BA, AL, MK, ME, MD, BY, GE,
+    AM, AZ, KZ, UZ, TM, KG, TJ, AF, NP, MM, KH, LA, BN, FJ, PG, SB, VU, WS, TO, KI, FM, MH, PW, NR, TV; default
+    US). indicator is always SL.UEM.TOTL.ZS. format=json, date=the year asked (2024 if no year). Returns [meta,[one
+    entry]]; rate_pct is that entry's value exactly, as a number.
   intents:
   - MACRO_ECONOMIC_INDICATOR_GENERAL
   params:
@@ -33,20 +36,19 @@ endpoints:
         type: string
         intents:
         - '*'
-        description: World Bank indicator code, e.g. SL.UEM.TOTL.ZS unemployment, FP.CPI.TOTL.ZG inflation, NY.GDP.MKTP.KD.ZG
-          GDP growth.
+        description: Always SL.UEM.TOTL.ZS.
     query:
       required:
       - name: format
         type: string
         intents:
         - '*'
-        description: Always exactly json.
-      - name: mrv
-        type: integer
+        description: Always json.
+      - name: date
+        type: string
         intents:
         - '*'
-        description: Always 10.
+        description: Year asked as YYYY; 2024 if no year asked.
 intent_mapping:
   MACRO_ECONOMIC_INDICATOR_GENERAL:
     endpoint: /indicator
@@ -60,21 +62,21 @@ intent_mapping:
       format:
         from: const
         value: json
-      mrv:
-        from: const
-        value: 30
+      date:
+        from: year
+        how: The year asked as YYYY. If no year is asked, use 2024.
     output:
       rate_pct:
-        path: '1'
-        how: 'Unemployment rate percent: the entry whose date equals the year asked; if no year, the first entry
-          with non-null value. Exactly as returned, as a number. Never report null as zero.'
+        path: 1.0.value
+        how: 'The single entry''s value: unemployment rate percent for that country and year, exactly as returned,
+          as a number.'
 input_schema:
   type: object
   required:
   - country
   - indicator
   - format
-  - mrv
+  - date
   properties:
     country:
       type: string
@@ -82,8 +84,8 @@ input_schema:
       type: string
     format:
       type: string
-    mrv:
-      type: integer
+    date:
+      type: string
 output_schema:
   type: object
   properties:

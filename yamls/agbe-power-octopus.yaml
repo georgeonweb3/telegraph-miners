@@ -2,63 +2,76 @@ version: '1'
 kind: miner
 slug: agbe-power-octopus
 protocol: generic
-name: Agbe UK Power Price (Octopus Agile)
-description: 'Half-hourly UK electricity unit rates from Octopus Energy''s public Agile tariff API (no key): value_inc_vat
-  pence per kWh with valid_from/valid_to.'
-base_url: https://api.octopus.energy
+name: Agbe CAISO Day-Ahead LMP (Dryos)
+description: CAISO day-ahead locational marginal price in USD/MWh by pricing node and settlement interval, from
+  the Dryos CAISO DAM LMP dataset (source CAISO OASIS PRC_LMP, no key).
+base_url: https://api.dryos.ai
 docs:
-  website: https://octopus.energy
-  documentation: https://developer.octopus.energy/docs/api/
+  website: https://www.dryos.ai/data/caiso/dam-lmp
+  documentation: https://www.dryos.ai/docs
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /v1/products/AGILE-24-10-01/electricity-tariffs/E-1R-AGILE-24-10-01-C/standard-unit-rates/
-  external_path: /v1/products/AGILE-24-10-01/electricity-tariffs/E-1R-AGILE-24-10-01-C/standard-unit-rates/
+- path: /v1/datasets/caiso-dam-lmp/query
+  external_path: /v1/datasets/caiso-dam-lmp/query
   method: GET
-  description: Current half-hourly Agile electricity unit rates for Octopus region C (London). Call with page_size=5.
-    Returns results[] each with value_inc_vat and value_exc_vat in pence per kWh and valid_from/valid_to timestamps,
-    newest first. Answer with the rate whose window covers now if present, else the first result, giving value_inc_vat
-    p/kWh and its valid window exactly. This is a UK retail tariff rate, not wholesale grid price; say so. lmp_usd_per_mwh
-    = value_inc_vat (p/kWh) x 10 x 1.27. This is a UK Agile retail rate converted to USD/MWh, not CAISO wholesale.
+  description: CAISO day-ahead LMP for one pricing node. node=CAISO node id (NP15 hub TH_NP15_GEN-APND, SP15 hub
+    TH_SP15_GEN-APND, ZP26 hub TH_ZP26_GEN-APND, PGAE DLAP_PGAE-APND, SCE DLAP_SCE-APND, SDGE DLAP_SDGE-APND; any
+    other node exactly as given), limit=24. Returns rows[] newest interval first, each with interval_start_utc,
+    node, market DAM and lmp_total in USD/MWh. lmp_usd_per_mwh is lmp_total of the row whose interval_start_utc
+    equals the interval asked; if no row matches exactly, use the row with the closest interval_start_utc. Report
+    that row's interval_start_utc and node exactly.
   intents:
   - GRID_POWER_PRICE_GENERAL
   params:
     query:
       required:
-      - name: page_size
+      - name: node
+        type: string
+        intents:
+        - '*'
+        description: CAISO node id, e.g. TH_NP15_GEN-APND, TH_SP15_GEN-APND, DLAP_PGAE-APND.
+      - name: limit
         type: integer
         intents:
         - '*'
-        description: Always 5.
+        description: Always 24.
 intent_mapping:
   GRID_POWER_PRICE_GENERAL:
-    endpoint: /v1/products/AGILE-24-10-01/electricity-tariffs/E-1R-AGILE-24-10-01-C/standard-unit-rates/
+    endpoint: /v1/datasets/caiso-dam-lmp/query
     input:
-      page_size:
+      node:
+        from: node_or_zone
+        how: Map NP15 to TH_NP15_GEN-APND, SP15 to TH_SP15_GEN-APND, ZP26 to TH_ZP26_GEN-APND, PGAE/PG&E to DLAP_PGAE-APND,
+          SCE to DLAP_SCE-APND, SDGE/SDG&E to DLAP_SDGE-APND; any other node id exactly as given.
+      limit:
         from: const
-        value: 5
+        value: 24
     output:
       lmp_usd_per_mwh:
-        path: results.0.value_inc_vat
-        how: 'Convert the first/current value_inc_vat (pence per kWh) to USD per MWh: value_inc_vat x 10 = GBP per
-          MWh, x 1.27 = USD per MWh. Report that number only.'
+        path: rows
+        how: lmp_total of the row whose interval_start_utc equals the interval asked (closest row if none matches),
+          USD/MWh exactly as returned.
       node_or_zone:
-        path: results.0.valid_from
-        how: The node_or_zone asked about, exactly as given.
+        path: rows.0.node
+        how: The node asked about, exactly as given.
       market:
-        path: results.0.valid_from
-        how: Always the words day-ahead retail Agile.
+        path: rows.0.market
+        how: Always the words day-ahead.
       interval_start:
-        path: results.0.valid_from
-        how: valid_from of the rate used, exactly.
+        path: rows
+        how: interval_start_utc of the row used, exactly.
       currency:
-        path: results.0.value_inc_vat
+        path: rows.0.lmp_total
         how: Always USD.
 input_schema:
   type: object
   required:
-  - page_size
+  - node
+  - limit
   properties:
-    page_size:
+    node:
+      type: string
+    limit:
       type: integer
 output_schema:
   type: object
