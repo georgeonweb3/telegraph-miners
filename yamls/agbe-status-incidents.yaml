@@ -1,0 +1,56 @@
+version: '1'
+kind: miner
+slug: agbe-status-incidents
+protocol: generic
+name: Agbe Service Incident Record (GitHub Status)
+description: 'Vendor incident record from GitHub Status (no key): latest incidents with impact level, status, start/resolution
+  times - the duration evidence behind business-impact quantification.'
+base_url: https://www.githubstatus.com
+docs:
+  website: https://www.githubstatus.com
+  documentation: https://www.githubstatus.com/api
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /api/v2/incidents.json
+  external_path: /api/v2/incidents.json
+  method: GET
+  description: Latest GitHub platform incidents, no parameters. Returns incidents[] newest first, each {name, status,
+    impact (none/minor/major/critical), started_at, resolved_at, shortlink}. Answer with the most recent incident
+    name, impact, status, started_at and resolved_at exactly, and compute duration in minutes when resolved. If
+    incidents is empty say none recorded.
+  intents:
+  - SLA_COMPLIANCE_GENERAL
+intent_mapping:
+  SLA_COMPLIANCE_GENERAL:
+    endpoint: /api/v2/incidents.json
+    input: {}
+    output:
+      answer:
+        path: incidents.0
+        how: State name, impact, status, started_at, resolved_at, duration minutes.
+      brief:
+        path: incidents.0.name
+        how: 'One plain sentence <=80 chars: latest incident and impact.'
+input_schema:
+  type: object
+  required: []
+  properties: {}
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: Latest incident name, impact, status and times.
+semantics:
+  supported_intents:
+  - SLA_COMPLIANCE_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 2 request(s) per second to this free public API.
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 300
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

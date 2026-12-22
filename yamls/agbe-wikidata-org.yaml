@@ -1,0 +1,76 @@
+version: '1'
+kind: miner
+slug: agbe-wikidata-org
+protocol: generic
+name: Agbe Organisation Identity (Wikidata)
+description: 'Organisation identity resolution from Wikidata (no key): canonical entity id, label and description
+  for a company/organisation name, for dependent-org mapping in incident impact work.'
+base_url: https://www.wikidata.org
+docs:
+  website: https://www.wikidata.org
+  documentation: https://www.wikidata.org/w/api.php?action=help&modules=wbsearchentities
+  repository: https://github.com/georgeonweb3/telegraph-miners
+endpoints:
+- path: /w/api.php
+  external_path: /w/api.php?action=wbsearchentities&language=en&format=json&limit=3
+  method: GET
+  description: Resolve an organisation name to its Wikidata entity. Call with search set to the organisation name.
+    Returns search[] of {id, label, description, concepturi}, best first, e.g. Delta Air Lines returns Q188920 "airline
+    in the United States". Answer with the top match id, label and description; if search is empty say no organisation
+    matched. Never invent an id.
+  params:
+    query:
+      required:
+      - name: search
+        type: string
+        intents:
+        - '*'
+        description: Organisation name only, e.g. Delta Air Lines.
+  intents:
+  - B2B_IDENTITY_ENRICHMENT_GENERAL
+intent_mapping:
+  B2B_IDENTITY_ENRICHMENT_GENERAL:
+    endpoint: /w/api.php
+    input:
+      search:
+        from: question
+        how: Extract only the organisation name.
+    output:
+      answer:
+        path: search.0
+        how: State top match id, label, description and concepturi.
+      source_count:
+        path: search
+        how: Number of matches returned.
+      sources:
+        path: search.0.concepturi
+        how: Cite the Wikidata concept URI.
+      brief:
+        path: search.0.label
+        how: 'One plain sentence <=80 chars: org name and Wikidata id.'
+input_schema:
+  type: object
+  required:
+  - search
+  properties:
+    search:
+      type: string
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: Top Wikidata match id, label, description.
+semantics:
+  supported_intents:
+  - B2B_IDENTITY_ENRICHMENT_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 2 request(s) per second to this free public API.
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 86400
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
