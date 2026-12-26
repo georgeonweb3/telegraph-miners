@@ -27,9 +27,9 @@ endpoints:
         - '*'
         description: Organisation name only, e.g. Delta Air Lines.
   intents:
-  - B2B_IDENTITY_ENRICHMENT_GENERAL
+  - RESEARCH_QUERY_GENERAL
 intent_mapping:
-  B2B_IDENTITY_ENRICHMENT_GENERAL:
+  RESEARCH_QUERY_GENERAL:
     endpoint: /w/api.php
     input:
       search:
@@ -63,7 +63,7 @@ output_schema:
       description: Top Wikidata match id, label, description.
 semantics:
   supported_intents:
-  - B2B_IDENTITY_ENRICHMENT_GENERAL
+  - RESEARCH_QUERY_GENERAL
 limitations:
 - code: RATE_LIMIT
   message: Keep under 2 request(s) per second to this free public API.

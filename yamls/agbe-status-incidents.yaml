@@ -20,6 +20,8 @@ endpoints:
     incidents is empty say none recorded.
   intents:
   - SLA_COMPLIANCE_GENERAL
+  - API_HEALTH_CHECK_GENERAL
+  params: {}
 intent_mapping:
   SLA_COMPLIANCE_GENERAL:
     endpoint: /api/v2/incidents.json
@@ -28,6 +30,16 @@ intent_mapping:
       answer:
         path: incidents.0
         how: State name, impact, status, started_at, resolved_at, duration minutes.
+      brief:
+        path: incidents.0.name
+        how: 'One plain sentence <=80 chars: latest incident and impact.'
+  API_HEALTH_CHECK_GENERAL:
+    endpoint: /api/v2/incidents.json
+    input: {}
+    output:
+      answer:
+        path: incidents.0
+        how: State latest incident name, impact, status, started_at, resolved_at; endpoint responding with valid JSON is the health signal.
       brief:
         path: incidents.0.name
         how: 'One plain sentence <=80 chars: latest incident and impact.'
@@ -44,6 +56,7 @@ output_schema:
 semantics:
   supported_intents:
   - SLA_COMPLIANCE_GENERAL
+  - API_HEALTH_CHECK_GENERAL
 limitations:
 - code: RATE_LIMIT
   message: Keep under 2 request(s) per second to this free public API.
