@@ -3,8 +3,7 @@ kind: miner
 slug: agbe-fact-wikipedia
 protocol: generic
 name: Agbe Fact Check (DuckDuckGo)
-description: 'Fact check from DuckDuckGo instant answers (no key): encyclopedic abstract, answer and related topics
-  for the claim, with source URLs.'
+description: 'Fact check from DuckDuckGo instant answers (no key): encyclopedic abstract settling the claim, with source URLs.'
 base_url: https://api.duckduckgo.com
 docs:
   website: https://duckduckgo.com
@@ -14,12 +13,12 @@ endpoints:
 - path: /
   external_path: /
   method: GET
-  description: 'Check a claim. q=the claim as a short statement (e.g. the earth is flat, vaccines cause autism),
-    format=json, no_html=1. Returns Abstract/AbstractText (encyclopedic summary), AbstractURL, Answer, Heading,
-    RelatedTopics[] with Text and FirstURL, and Results[]. Judge the claim only from AbstractText and RelatedTopics
-    Text: if the abstract says the claim is disproven/false/a myth, verdict is False; if it confirms the claim,
-    True; if partly, Mixed; if AbstractText is empty and topics do not settle it, Unverified. Reasoning quotes what
-    the abstract establishes. Sources are AbstractURL plus RelatedTopics FirstURL values.'
+  description: 'Check a claim. q=the claim topic as short keywords (e.g. flat earth, vaccines cause autism, moon landing hoax,
+    earth circumference), format=json, no_html=1, skip_disambig=1. Returns Abstract (encyclopedic summary), AbstractURL, Heading
+    and RelatedTopics. Judge ONLY from Abstract: if it calls the claim disproven, false, a myth, a conspiracy theory or fringe,
+    verdict is False; if it confirms the claim as fact, True; if it confirms part and refutes part, Mixed; use Unverified
+    ONLY when Abstract is empty. Never answer Unverified when Abstract is non-empty. Reasoning states the deciding fact from
+    Abstract in one or two sentences.'
   intents:
   - FACT_CHECK_GENERAL
   params:
@@ -40,35 +39,40 @@ endpoints:
         intents:
         - '*'
         description: Always 1.
+      - name: skip_disambig
+        type: integer
+        intents:
+        - '*'
+        description: Always 1.
 intent_mapping:
   FACT_CHECK_GENERAL:
     endpoint: /
     input:
       q:
         from: claim
-        how: The claim as a short statement, e.g. the earth is flat, vaccines cause autism, humans landed on the
-          moon.
+        how: Claim topic keywords only, e.g. flat earth, vaccines cause autism, moon landing hoax.
       format:
         from: const
         value: json
       no_html:
         from: const
         value: 1
+      skip_disambig:
+        from: const
+        value: 1
     output:
       claim:
-        path: AbstractText
+        path: Abstract
         how: The claim checked, exactly as asked.
       verdict:
-        path: AbstractText
-        how: 'Exactly one of: True, Mostly True, Mixed, Misleading, Mostly False, False, Unverified. False if the
-          abstract calls it disproven/false/myth/conspiracy; True if it confirms it; Unverified only if AbstractText
-          is empty and RelatedTopics do not settle it.'
+        path: Abstract
+        how: Exactly one of True, Mostly True, Mixed, Misleading, Mostly False, False, Unverified. False if Abstract calls
+          it disproven/myth/conspiracy/fringe; True if Abstract confirms it; Unverified only if Abstract is empty.
       reasoning:
-        path: AbstractText
-        how: One paragraph from AbstractText and RelatedTopics Text only, stating the key fact that decides the
-          verdict.
+        path: Abstract
+        how: One or two sentences stating the deciding fact from Abstract.
       sources:
-        path: RelatedTopics
+        path: AbstractURL
         how: AbstractURL first, then RelatedTopics FirstURL values, as URLs.
 input_schema:
   type: object
@@ -76,12 +80,15 @@ input_schema:
   - q
   - format
   - no_html
+  - skip_disambig
   properties:
     q:
       type: string
     format:
       type: string
     no_html:
+      type: integer
+    skip_disambig:
       type: integer
 output_schema:
   type: object
@@ -99,11 +106,11 @@ semantics:
   - FACT_CHECK_GENERAL
 limitations:
 - code: RATE_LIMIT
-  message: Keep under 2 request(s) per second to this free public API.
+  message: Keep under 1 request(s) per second to this free public API.
   property: rate
-  value_num: 2
+  value_num: 1
   window_seconds: 1
 cache_ttl_sec: 86400
-rate_limit_per_sec: 2
+rate_limit_per_sec: 1
 circuit_threshold: 5
 circuit_cooldown_seconds: 60

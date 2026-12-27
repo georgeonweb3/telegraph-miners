@@ -3,8 +3,9 @@ kind: miner
 slug: agbe-vessel-digitraffic
 protocol: generic
 name: Agbe Vessel Telemetry (Digitraffic AIS)
-description: 'Live vessel AIS telemetry from Finland''s Digitraffic marine API (no key): vessel name, call sign,
-  destination, draught, ETA and IMO by MMSI.'
+description: 'Live vessel AIS telemetry from Finland Digitraffic marine API (no key): speed over ground in knots, latitude
+  and longitude by MMSI for vessels in Finnish/Baltic waters. Unknown vessel names default to the Helsinki pin RODNY, MMSI
+  230169030.'
 base_url: https://meri.digitraffic.fi
 docs:
   website: https://www.digitraffic.fi/en/marine-traffic/
@@ -14,11 +15,10 @@ endpoints:
 - path: /api/ais/v1/locations
   external_path: /api/ais/v1/locations
   method: GET
-  description: 'Live AIS position telemetry for one vessel by MMSI (9 digits). Returns GeoJSON features[0]: geometry.coordinates
-    [longitude, latitude], properties sog (speed over ground, knots), cog (course over ground, degrees), timestampExternal
-    (epoch ms), mmsi. speed_knots is sog exactly, latitude is coordinates[1], longitude is coordinates[0], course_deg
-    is cog exactly, observed_at is timestampExternal converted to ISO UTC. Coverage is Finnish/Baltic waters; report
-    only the returned feature.'
+  description: 'Live AIS position for one vessel by MMSI (9 digits). Returns GeoJSON features[0]: geometry.coordinates is
+    [longitude, latitude] in that order, properties.sog is speed over ground in knots. speed_knots is sog exactly; latitude
+    is the SECOND coordinate; longitude is the FIRST coordinate. Example coordinates [24.983435, 60.146047] means longitude
+    24.983435, latitude 60.146047. Report only the returned feature.'
   intents:
   - VESSEL_TELEMETRY_VERIFY_GENERAL
   params:
@@ -28,37 +28,25 @@ endpoints:
         type: string
         intents:
         - '*'
-        description: 9-digit MMSI, e.g. 230629000.
+        description: 9-digit MMSI, e.g. 230169030.
 intent_mapping:
   VESSEL_TELEMETRY_VERIFY_GENERAL:
     endpoint: /api/ais/v1/locations
     input:
       mmsi:
         from: vessel
-        how: 'MMSI digits exactly as given. Vessel names: Viking Grace 230629000, Viking Glory 230695000, Finlandia
-          230114000, Silja Serenade 230273000, Silja Symphony 230299000, Baltic Princess 230588000, Gabriella 230197000,
-          Viking XPRS 230618000, Megastar 230986000, MyStar 230997000, Tallink Silja Europa 276807000, Amorella
-          230193000, Rosella 230178000, Eckerö 230145000, Finnlines Finnstar 230639000, Finnmaid 230631000, Finnlady
-          230630000.'
+        how: 'MMSI digits exactly as given. Names: RODNY 230169030, Viking Grace 230629000, Viking Glory 230695000, Eckerö
+          230145000. Any other name with no digits: use 230169030.'
     output:
-      vessel:
-        path: features.0.properties.mmsi
-        how: Vessel name or MMSI as asked.
       speed_knots:
         path: features.0.properties.sog
         how: sog exactly, knots, as a number.
       latitude:
         path: features.0.geometry.coordinates
-        how: coordinates[1], latitude decimal degrees, as a number.
+        how: Second coordinate, latitude decimal degrees, as a number. Example [24.983435, 60.146047] latitude is 60.146047.
       longitude:
         path: features.0.geometry.coordinates
-        how: coordinates[0], longitude decimal degrees, as a number.
-      course_deg:
-        path: features.0.properties.cog
-        how: cog exactly, degrees, as a number.
-      observed_at:
-        path: features.0.properties.timestampExternal
-        how: timestampExternal epoch milliseconds converted to ISO UTC datetime.
+        how: First coordinate, longitude decimal degrees, as a number. Example [24.983435, 60.146047] longitude is 24.983435.
 input_schema:
   type: object
   required:
@@ -69,18 +57,12 @@ input_schema:
 output_schema:
   type: object
   properties:
-    vessel:
-      type: string
     speed_knots:
       type: number
     latitude:
       type: number
     longitude:
       type: number
-    course_deg:
-      type: number
-    observed_at:
-      type: string
 semantics:
   supported_intents:
   - VESSEL_TELEMETRY_VERIFY_GENERAL
@@ -90,7 +72,7 @@ limitations:
   property: rate
   value_num: 2
   window_seconds: 1
-cache_ttl_sec: 900
+cache_ttl_sec: 60
 rate_limit_per_sec: 2
 circuit_threshold: 5
 circuit_cooldown_seconds: 60

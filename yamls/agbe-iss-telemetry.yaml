@@ -2,58 +2,83 @@ version: '1'
 kind: miner
 slug: agbe-iss-telemetry
 protocol: generic
-name: Agbe ISS Telemetry (Where The ISS At)
-description: 'Live International Space Station telemetry from wheretheiss.at (no key): latitude, longitude, altitude
-  km, velocity km/h, visibility and timestamp.'
-base_url: https://api.wheretheiss.at
+name: Agbe Sensor Telemetry (USGS NWIS)
+description: 'Live USGS NWIS instantaneous sensor telemetry (no key): streamflow, gage height, water temperature and other
+  gauge readings by USGS site number. Default site 09380000 (Colorado River at Lees Ferry), default metric streamflow.'
+base_url: https://waterservices.usgs.gov
 docs:
-  website: https://wheretheiss.at
-  documentation: https://wheretheiss.at/w/developer
+  website: https://waterdata.usgs.gov
+  documentation: https://waterservices.usgs.gov/docs/
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /v1/satellites/25544
-  external_path: /v1/satellites/25544
+- path: /nwis/iv/
+  external_path: /nwis/iv/
   method: GET
-  description: 'Current ISS telemetry, no parameters. Returns name iss, latitude and longitude in decimal degrees,
-    altitude in kilometres, velocity in km/h, visibility, timestamp Unix seconds, units kilometres. value is the
-    metric asked: latitude, longitude, altitude or velocity, exactly as returned as a number; unit is degrees for
-    latitude/longitude, kilometres for altitude, km/h for velocity. observed_at is timestamp converted to ISO UTC.
-    The station moves about 7.66 km/s, so the reading is valid only at that timestamp.'
+  description: 'Latest USGS gauge reading. format=json, sites=8-digit USGS site number, parameterCd=metric code. Returns value.timeSeries[0]:
+    variable.variableName and unit, values[0].value[0].value is the latest reading as a numeric string, with dateTime. value
+    is that reading exactly as a number; unit is variable.unit.unitCode. Example site 09380000 parameterCd 00060: value 5890,
+    unit ft3/s.'
   intents:
   - SENSOR_TELEMETRY_VERIFY_GENERAL
-  params: {}
+  params:
+    query:
+      required:
+      - name: format
+        type: string
+        intents:
+        - '*'
+        description: Always json.
+      - name: sites
+        type: string
+        intents:
+        - '*'
+        description: 8-digit USGS site number, e.g. 09380000.
+      - name: parameterCd
+        type: string
+        intents:
+        - '*'
+        description: USGS parameter code, e.g. 00060 streamflow.
 intent_mapping:
   SENSOR_TELEMETRY_VERIFY_GENERAL:
-    endpoint: /v1/satellites/25544
-    input: {}
+    endpoint: /nwis/iv/
+    input:
+      format:
+        from: const
+        value: json
+      sites:
+        from: sensor
+        how: '8-digit site number in the sensor name exactly. Names: Colorado River Lees Ferry 09380000, Potomac River 01646500,
+          Mississippi River St Louis 07010000, Colorado River Grand Canyon 09402500. No digits and unknown name: use 09380000.'
+      parameterCd:
+        from: metric
+        how: 'streamflow or discharge 00060, gage height or stage 00065, water temperature 00010, dissolved oxygen 00300,
+          pH 00400, specific conductance 00095, turbidity 63680, precipitation 00045. Anything else: 00060.'
     output:
-      sensor:
-        path: name
-        how: The sensor asked about, exactly as given (ISS).
-      metric:
-        path: latitude
-        how: The metric asked about, exactly as given (latitude, longitude, altitude or velocity).
       value:
-        path: latitude
-        how: 'Numeric value of the metric asked: latitude, longitude, altitude or velocity field, exactly as returned,
-          as a number.'
+        path: value.timeSeries.0.values.0.value.0.value
+        how: Latest reading exactly as a number. Example value string 5890 = value 5890.
       unit:
-        path: units
-        how: degrees for latitude/longitude, kilometres for altitude, km/h for velocity.
+        path: value.timeSeries.0.variable.unit.unitCode
+        how: Unit code exactly, e.g. ft3/s.
       observed_at:
-        path: timestamp
-        how: timestamp Unix seconds converted to ISO UTC datetime.
+        path: value.timeSeries.0.values.0.value.0.dateTime
+        how: dateTime of the reading exactly.
 input_schema:
   type: object
-  required: []
-  properties: {}
+  required:
+  - format
+  - sites
+  - parameterCd
+  properties:
+    format:
+      type: string
+    sites:
+      type: string
+    parameterCd:
+      type: string
 output_schema:
   type: object
   properties:
-    sensor:
-      type: string
-    metric:
-      type: string
     value:
       type: number
     unit:
@@ -69,7 +94,7 @@ limitations:
   property: rate
   value_num: 1
   window_seconds: 1
-cache_ttl_sec: 60
+cache_ttl_sec: 900
 rate_limit_per_sec: 1
 circuit_threshold: 5
 circuit_cooldown_seconds: 60

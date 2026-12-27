@@ -2,48 +2,56 @@ version: '1'
 kind: miner
 slug: agbe-mining-mempool
 protocol: generic
-name: Agbe Bitcoin Hashprice (D-Central)
-description: 'Live Bitcoin hashprice from the D-Central keyless API (CC BY 4.0, recomputed from mempool.space difficulty/fees
-  and CoinGecko BTC price): fee-inclusive USD per PH/s per day, BTC/USD, network hashrate EH/s and block height.'
-base_url: https://d-central.tech
+name: Agbe Bitcoin Hashprice (mempool.space)
+description: 'Bitcoin hashprice at a named block height from mempool.space (no key): gross reward (subsidy plus fees) and
+  difficulty of that exact block, converted to satoshis per PH/s per day.'
+base_url: https://mempool.space
 docs:
-  website: https://d-central.tech/hashprice/
-  documentation: https://d-central.tech/data/api/
+  website: https://mempool.space
+  documentation: https://mempool.space/docs/api/rest
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /wp-json/dc/v1/hashprice
-  external_path: /wp-json/dc/v1/hashprice
+- path: /block
+  external_path: /api/v1/blocks/{block_height}
   method: GET
-  description: 'Live Bitcoin hashprice, no parameters. Returns hashprice{usd_ph_fees (fee-inclusive USD per PH/s
-    per day, e.g. 21.17), btc_usd (e.g. 45009), network_hashrate_ehs, block_height, difficulty}. hashprice_sats_per_ph_day
-    = usd_ph_fees divided by btc_usd, times 100000000. Example: 21.17 / 45009 = 0.00047036 BTC, times 100000000
-    = 47036 sats. Report that number. hashprice_usd_per_ph_day is usd_ph_fees exactly; block_height is hashprice.block_height;
-    hashrate_eh_s is network_hashrate_ehs.'
+  description: 'Hashprice at one Bitcoin block height. Returns a list of blocks starting at that height; use ONLY the first
+    entry (its height equals the height asked) and ignore the rest. First entry fields: height, difficulty, extras.reward
+    (subsidy plus fees, in satoshis). Compute in three steps: (1) reward_btc = extras.reward with the decimal point moved
+    8 places left (e.g. 4075061499 becomes 40.75061499). (2) D = difficulty with the decimal point moved 12 places left (e.g.
+    86388558925171.02 becomes 86.388558925171). (3) hashprice_sats_per_ph_day = reward_btc x 2011700 / D, rounded to a whole
+    number. Example: 40.75061499 x 2011700 / 86.388558925171 = 948945. Report that whole number.'
   intents:
   - MINING_HASHPRICE_VERIFY_GENERAL
-  params: {}
+  params:
+    path:
+      required:
+      - name: block_height
+        type: integer
+        intents:
+        - '*'
+        description: Bitcoin block height exactly as asked.
 intent_mapping:
   MINING_HASHPRICE_VERIFY_GENERAL:
-    endpoint: /wp-json/dc/v1/hashprice
-    input: {}
+    endpoint: /block
+    input:
+      block_height:
+        from: block_height
+        how: Block height exactly as asked, as an integer.
     output:
       hashprice_sats_per_ph_day:
-        path: hashprice.usd_ph_fees
-        how: usd_ph_fees / btc_usd x 100000000. Example 21.17/45009x100000000=47036. Report that number of satoshis
-          per PH/s per day.
+        path: 0.extras.reward
+        how: 'First entry only: reward_btc (extras.reward, decimal moved 8 left) x 2011700 / D (difficulty, decimal moved
+          12 left), rounded to a whole number. Example 40.75061499 x 2011700 / 86.388558925171 = 948945.'
       block_height:
-        path: hashprice.block_height
-        how: hashprice.block_height exactly, as an integer.
-      hashrate_eh_s:
-        path: hashprice.network_hashrate_ehs
-        how: network_hashrate_ehs exactly, EH/s.
-      hashprice_usd_per_ph_day:
-        path: hashprice.usd_ph_fees
-        how: usd_ph_fees exactly, USD per PH/s per day.
+        path: 0.height
+        how: First entry height exactly, as an integer.
 input_schema:
   type: object
-  required: []
-  properties: {}
+  required:
+  - block_height
+  properties:
+    block_height:
+      type: integer
 output_schema:
   type: object
   properties:
@@ -51,20 +59,16 @@ output_schema:
       type: number
     block_height:
       type: integer
-    hashrate_eh_s:
-      type: number
-    hashprice_usd_per_ph_day:
-      type: number
 semantics:
   supported_intents:
   - MINING_HASHPRICE_VERIFY_GENERAL
 limitations:
 - code: RATE_LIMIT
-  message: Keep under 2 request(s) per second to this free public API.
+  message: Keep under 1 request(s) per second to this free public API.
   property: rate
-  value_num: 2
+  value_num: 1
   window_seconds: 1
-cache_ttl_sec: 3600
-rate_limit_per_sec: 2
+cache_ttl_sec: 86400
+rate_limit_per_sec: 1
 circuit_threshold: 5
 circuit_cooldown_seconds: 60

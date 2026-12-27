@@ -2,9 +2,9 @@ version: '1'
 kind: miner
 slug: agbe-email-dmarc
 protocol: generic
-name: Agbe Email Security DMARC (Google DNS)
-description: 'DMARC record check for a domain via Google Public DNS (no key): TXT lookup on _dmarc.<domain> returns
-  Status and the v=DMARC1 policy record when present.'
+name: Agbe Email Security DNS (Google DNS)
+description: 'Email-security DNS lookup for a domain via Google Public DNS (no key): MX, TXT/SPF and DMARC record
+  lookups. lookup_ok is true exactly when DNS Status is 0 (NOERROR).'
 base_url: https://dns.google
 docs:
   website: https://dns.google
@@ -14,10 +14,12 @@ endpoints:
 - path: /resolve
   external_path: /resolve
   method: GET
-  description: DMARC TXT lookup for one email domain. Call with name set to _dmarc. plus the domain (e.g. _dmarc.google.com)
-    and type=TXT. Returns Status (0 is NOERROR) and Answer with the v=DMARC1 record and its p= policy (none, quarantine
-    or reject) when present. lookup_ok is true exactly when Status is 0. No Answer means no DMARC record published;
-    say that plainly, it is a spoofing-risk gap.
+  description: DNS lookup for one email domain and record type. name is the bare domain, except for a DMARC lookup
+    where name is _dmarc. plus the domain (e.g. _dmarc.google.com), and for DKIM with a selector where name is
+    <selector>._domainkey.<domain>. type is the real DNS type to query, MX or TXT or A or AAAA or CNAME or NS;
+    SPF, DMARC and DKIM are TXT records, never send DMARC, SPF or DKIM as the type. Returns Status (0 is NOERROR,
+    3 is NXDOMAIN) and Answer records when present. lookup_ok is a boolean only, true exactly when Status is 0
+    and false for any other Status, whether or not Answer is present.
   params:
     query:
       required:
@@ -25,12 +27,12 @@ endpoints:
         type: string
         intents:
         - '*'
-        description: _dmarc. plus the bare domain, e.g. _dmarc.google.com.
+        description: Bare domain, e.g. google.com; _dmarc. plus the domain for DMARC, e.g. _dmarc.google.com.
       - name: type
         type: string
         intents:
         - '*'
-        description: Always TXT.
+        description: 'Real DNS type, upper case: MX, TXT, A, AAAA, CNAME or NS. MX for mail, TXT for SPF/DMARC/DKIM.'
   intents:
   - EMAIL_SECURITY_GENERAL
 intent_mapping:
@@ -39,17 +41,16 @@ intent_mapping:
     input:
       name:
         from: domain
-        how: _dmarc. prefix plus the bare domain exactly as given, no scheme.
+        how: Bare domain exactly as given, no scheme. If record_type is DMARC, prefix the domain with _dmarc.
+          (e.g. _dmarc.google.com). If DKIM and a selector is given, use <selector>._domainkey.<domain>.
       type:
-        from: const
-        value: TXT
+        from: record_type
+        how: 'DNS type to actually query: MX stays MX; TXT, SPF, DMARC and DKIM all become TXT; A, AAAA, CNAME
+          and NS stay as given, upper case. Never send DMARC, SPF or DKIM as the type.'
     output:
       lookup_ok:
         path: Status
-        how: true exactly when Status is 0 (NOERROR); false for any other Status.
-      answer:
-        path: Answer
-        how: DMARC record text and p= policy when present; no Answer = no DMARC published.
+        how: Boolean only, no other text. true exactly when Status is 0 (NOERROR); false for any other Status.
 input_schema:
   type: object
   required:

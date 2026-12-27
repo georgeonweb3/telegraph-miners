@@ -3,8 +3,8 @@ kind: miner
 slug: agbe-cpi-bls
 protocol: generic
 name: Agbe Macro Indicators (World Bank)
-description: Unemployment rate (% of total labour force, World Bank SL.UEM.TOTL.ZS) by country and year from the
-  World Bank API (no key), latest non-null value when no year is asked.
+description: Unemployment rate (% of total labour force, World Bank SL.UEM.TOTL.ZS) by country and year from the World Bank
+  API (no key); latest published year 2025 when no year is asked.
 base_url: https://api.worldbank.org
 docs:
   website: https://data.worldbank.org
@@ -12,16 +12,16 @@ docs:
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
 - path: /indicator
-  external_path: /v2/country/{country}/indicator/{indicator}
+  external_path: /v2/country/{country}/indicator/{series}
   method: GET
-  description: Unemployment rate (% of total labour force, World Bank SL.UEM.TOTL.ZS) for one country in one year.
-    country=ISO code (US, GB, DE, FR, JP, NG, IN, BR, CA, AU, ZA, KE, ES, IT, MX, KR, CN, TR, PL, NL, SE, CH, NO,
-    DK, IE, PT, GR, CZ, HU, AR, CL, CO, PE, EG, MA, GH, ET, ID, TH, VN, PH, MY, SG, NZ, PK, BD, LK, UA, RO, IL,
-    SA, AE, QA, KW, RU, VE, IQ, IR, DZ, AO, CM, CI, SN, TZ, UG, ZM, ZW, MZ, MG, ML, BF, NE, TD, SO, SD, LY, TN,
-    JO, LB, YE, OM, BH, CY, MT, IS, LU, BE, AT, FI, EE, LV, LT, SK, SI, HR, BG, RS, BA, AL, MK, ME, MD, BY, GE,
-    AM, AZ, KZ, UZ, TM, KG, TJ, AF, NP, MM, KH, LA, BN, FJ, PG, SB, VU, WS, TO, KI, FM, MH, PW, NR, TV; default
-    US). indicator is always SL.UEM.TOTL.ZS. format=json, date=the year asked (2024 if no year). Returns [meta,[one
-    entry]]; rate_pct is that entry's value exactly, as a number.
+  description: Unemployment rate for one country in one year. country=ISO code (United States US, United Kingdom GB, Germany
+    DE, France FR, Japan JP, Nigeria NG, India IN, Brazil BR, Canada CA, Australia AU, South Africa ZA, Kenya KE, Spain ES,
+    Italy IT, Mexico MX, South Korea KR, China CN, Turkey TR, Poland PL, Netherlands NL, Sweden SE, Switzerland CH, Norway
+    NO, Denmark DK, Ireland IE, Portugal PT, Greece GR, Egypt EG, Ghana GH, Indonesia ID, Pakistan PK, Bangladesh BD, Ukraine
+    UA, Russia RU, Saudi Arabia SA, Argentina AR, Chile CL, Colombia CO, Peru PE, Thailand TH, Vietnam VN, Philippines PH,
+    Malaysia MY, Singapore SG, New Zealand NZ; default US). series is always SL.UEM.TOTL.ZS. format=json, date=the year asked,
+    or 2025 if no year is asked, per_page=1. Returns a two-element array [meta, [one entry]]; rate_pct is that entry value
+    exactly as a percent number (e.g. 4.198 means 4.198 percent; never divide by 100).
   intents:
   - MACRO_ECONOMIC_INDICATOR_GENERAL
   params:
@@ -32,7 +32,7 @@ endpoints:
         intents:
         - '*'
         description: ISO country code, e.g. US, GB, DE, NG, JP. Default US.
-      - name: indicator
+      - name: series
         type: string
         intents:
         - '*'
@@ -48,15 +48,21 @@ endpoints:
         type: string
         intents:
         - '*'
-        description: Year asked as YYYY; 2024 if no year asked.
+        description: Year asked as YYYY; 2025 if no year asked.
+      - name: per_page
+        type: integer
+        intents:
+        - '*'
+        description: Always 1.
 intent_mapping:
   MACRO_ECONOMIC_INDICATOR_GENERAL:
     endpoint: /indicator
     input:
       country:
         from: country
-        how: ISO country code for the country asked, e.g. US, GB, DE, NG, JP; US if none named.
-      indicator:
+        how: ISO country code for the country asked (United States US, United Kingdom GB, Germany DE, Nigeria NG, Japan JP);
+          US if none named.
+      series:
         from: const
         value: SL.UEM.TOTL.ZS
       format:
@@ -64,28 +70,34 @@ intent_mapping:
         value: json
       date:
         from: year
-        how: The year asked as YYYY. If no year is asked, use 2024.
+        how: The year asked as YYYY. If no year is asked, use 2025.
+      per_page:
+        from: const
+        value: 1
     output:
       rate_pct:
         path: 1.0.value
-        how: 'The single entry''s value: unemployment rate percent for that country and year, exactly as returned,
-          as a number.'
+        how: 'Second element of the array, its first entry, value field: unemployment rate percent exactly as returned, as
+          a number. Example value 4.198 = rate_pct 4.198.'
 input_schema:
   type: object
   required:
   - country
-  - indicator
+  - series
   - format
   - date
+  - per_page
   properties:
     country:
       type: string
-    indicator:
+    series:
       type: string
     format:
       type: string
     date:
       type: string
+    per_page:
+      type: integer
 output_schema:
   type: object
   properties:

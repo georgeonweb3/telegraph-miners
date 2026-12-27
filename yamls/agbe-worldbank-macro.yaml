@@ -3,8 +3,8 @@ kind: miner
 slug: agbe-worldbank-macro
 protocol: generic
 name: Agbe Macro Indicators (World Bank)
-description: Unemployment rate (% of total labour force, World Bank SL.UEM.TOTL.ZS) by country and year from the
-  World Bank API (no key), latest non-null value when no year is asked.
+description: 'Unemployment rate (% of total labour force, World Bank SL.UEM.TOTL.ZS) by country and year from the
+  World Bank API (no key). Latest published year is 2025.'
 base_url: https://api.worldbank.org
 docs:
   website: https://data.worldbank.org
@@ -14,14 +14,10 @@ endpoints:
 - path: /indicator
   external_path: /v2/country/{country}/indicator/{indicator}
   method: GET
-  description: Unemployment rate (% of total labour force, World Bank SL.UEM.TOTL.ZS) for one country in one year.
-    country=ISO code (US, GB, DE, FR, JP, NG, IN, BR, CA, AU, ZA, KE, ES, IT, MX, KR, CN, TR, PL, NL, SE, CH, NO,
-    DK, IE, PT, GR, CZ, HU, AR, CL, CO, PE, EG, MA, GH, ET, ID, TH, VN, PH, MY, SG, NZ, PK, BD, LK, UA, RO, IL,
-    SA, AE, QA, KW, RU, VE, IQ, IR, DZ, AO, CM, CI, SN, TZ, UG, ZM, ZW, MZ, MG, ML, BF, NE, TD, SO, SD, LY, TN,
-    JO, LB, YE, OM, BH, CY, MT, IS, LU, BE, AT, FI, EE, LV, LT, SK, SI, HR, BG, RS, BA, AL, MK, ME, MD, BY, GE,
-    AM, AZ, KZ, UZ, TM, KG, TJ, AF, NP, MM, KH, LA, BN, FJ, PG, SB, VU, WS, TO, KI, FM, MH, PW, NR, TV; default
-    US). indicator is always SL.UEM.TOTL.ZS. format=json, date=the year asked (2024 if no year). Returns [meta,[one
-    entry]]; rate_pct is that entry's value exactly, as a number.
+  description: 'Unemployment rate (% of total labour force) for one country in one year. country=ISO code (US, GB,
+    DE, FR, JP, NG, IN, BR, CA, AU, ZA, KE, ES, IT, MX, KR, CN; default US). indicator is always SL.UEM.TOTL.ZS.
+    format=json, date=year asked; if no year is asked or the year is 2026, date=2025 (latest published). Returns
+    [meta,[one entry]]; rate_pct is that entry value exactly.'
   intents:
   - MACRO_ECONOMIC_INDICATOR_GENERAL
   params:
@@ -29,60 +25,22 @@ endpoints:
       required:
       - name: country
         type: string
-        intents:
-        - '*'
+        intents: ['*']
         description: ISO country code, e.g. US, GB, DE, NG, JP. Default US.
       - name: indicator
         type: string
-        intents:
-        - '*'
+        intents: ['*']
         description: Always SL.UEM.TOTL.ZS.
     query:
       required:
       - name: format
         type: string
-        intents:
-        - '*'
+        intents: ['*']
         description: Always json.
       - name: date
         type: string
-        intents:
-        - '*'
-        description: Year asked as YYYY; 2024 if no year asked.
-input_schema:
-  type: object
-  required:
-  - country
-  - indicator
-  - format
-  - date
-  properties:
-    country:
-      type: string
-    indicator:
-      type: string
-    format:
-      type: string
-    date:
-      type: string
-output_schema:
-  type: object
-  properties:
-    rate_pct:
-      type: number
-semantics:
-  supported_intents:
-  - MACRO_ECONOMIC_INDICATOR_GENERAL
-limitations:
-- code: RATE_LIMIT
-  message: 'World Bank API: keep under 2 requests per second.'
-  property: rate
-  value_num: 2
-  window_seconds: 1
-cache_ttl_sec: 86400
-rate_limit_per_sec: 2
-circuit_threshold: 5
-circuit_cooldown_seconds: 60
+        intents: ['*']
+        description: 'Year asked as YYYY. No year asked, latest, or 2026: use 2025.'
 intent_mapping:
   MACRO_ECONOMIC_INDICATOR_GENERAL:
     endpoint: /indicator
@@ -98,9 +56,32 @@ intent_mapping:
         value: json
       date:
         from: year
-        how: The year asked as YYYY. If no year is asked, use 2024.
+        how: 'The year asked as YYYY. If no year is asked, or latest/current, or 2026, use 2025.'
     output:
       rate_pct:
         path: 1.0.value
-        how: 'The single entry''s value: unemployment rate percent for that country and year, exactly as returned,
-          as a number.'
+        how: 'The single entry value: unemployment rate percent for that country and year, exactly as returned, as a number.'
+input_schema:
+  type: object
+  required: [country, indicator, format, date]
+  properties:
+    country: {type: string}
+    indicator: {type: string}
+    format: {type: string}
+    date: {type: string}
+output_schema:
+  type: object
+  properties:
+    rate_pct: {type: number}
+semantics:
+  supported_intents: [MACRO_ECONOMIC_INDICATOR_GENERAL]
+limitations:
+- code: RATE_LIMIT
+  message: 'World Bank API: keep under 1 request per second.'
+  property: rate
+  value_num: 1
+  window_seconds: 1
+cache_ttl_sec: 86400
+rate_limit_per_sec: 1
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

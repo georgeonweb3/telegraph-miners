@@ -2,127 +2,69 @@ version: '1'
 kind: miner
 slug: agbe-btc-blockstream
 protocol: generic
-name: Agbe Ethereum Wallet Balance (Routescan)
-description: Ethereum wallet balance from Routescan Etherscan-compatible API (no key). result is wei; balance ETH
-  = result / 1000000000000000000.
-base_url: https://api.routescan.io
+name: Agbe Ethereum Wallet Balance (Ethplorer)
+description: 'Ethereum mainnet native ETH balance from Ethplorer (free key): ETH.balance is already in whole ETH,
+  no wei conversion.'
+base_url: https://api.ethplorer.io
 docs:
-  website: https://routescan.io
-  documentation: https://routescan.io/documentation
+  website: https://ethplorer.io
+  documentation: https://github.com/EverexIO/Ethplorer/wiki/Ethplorer-API
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /balance
-  external_path: /v2/network/mainnet/evm/1/etherscan/api
+- path: /getAddressInfo
+  external_path: /getAddressInfo/{address}
   method: GET
-  description: 'Ethereum balance of one address. module=account, address=0x address exactly, tag=latest. Native
-    ETH: action=balance, result is wei; balance is result with the decimal point moved 18 places left (e.g. result
-    5992136703148751223 = 5.992136703148751223 ETH). ERC-20 token given as a 0x contract address: action=tokenbalance,
-    contractaddress=that contract, result is the token''s smallest unit; balance is result with the decimal point
-    moved left by the token''s decimals (USDC/USDT 6, most others 18). token_symbol is ETH for native, otherwise
-    the token symbol asked. chain is Ethereum.'
+  description: 'Native ETH balance of one Ethereum mainnet address. address=0x address exactly (vitalik.eth =
+    0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045), apiKey=freekey. Returns ETH.balance in whole ETH as a decimal
+    number and ETH.rawBalance in wei. balance is ETH.balance exactly; never report rawBalance.'
   intents:
   - WALLET_BALANCE_CHECK_GENERAL
   params:
-    query:
+    path:
       required:
-      - name: module
-        type: string
-        intents:
-        - '*'
-        description: Always account.
-      - name: action
-        type: string
-        intents:
-        - '*'
-        description: balance for native ETH, tokenbalance for an ERC-20 contract.
       - name: address
         type: string
-        intents:
-        - '*'
-        description: Ethereum 0x address exactly.
-      - name: tag
+        intents: ['*']
+        description: 'Ethereum 0x address exactly. vitalik.eth = 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045.'
+    query:
+      required:
+      - name: apiKey
         type: string
-        intents:
-        - '*'
-        description: Always latest.
-      - name: contractaddress
-        type: string
-        intents:
-        - '*'
-        description: ERC-20 contract address, or the zero address for native ETH.
+        intents: ['*']
+        description: Always freekey.
 intent_mapping:
   WALLET_BALANCE_CHECK_GENERAL:
-    endpoint: /balance
+    endpoint: /getAddressInfo
     input:
-      module:
-        from: const
-        value: account
-      action:
-        from: token
-        how: tokenbalance if token is a 0x contract address; otherwise balance.
       address:
         from: address
-        how: 0x Ethereum address exactly as given.
-      tag:
+        how: '0x Ethereum address exactly as given. vitalik.eth = 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045.'
+      apiKey:
         from: const
-        value: latest
-      contractaddress:
-        from: token
-        how: Token contract address if token is a 0x contract; otherwise 0x0000000000000000000000000000000000000000.
+        value: freekey
     output:
-      address:
-        path: result
-        how: The address asked about, exactly as given.
-      chain:
-        path: result
-        how: The chain asked about, exactly as given.
       balance:
-        path: result
-        how: result with decimal point moved left 18 places for native ETH (result 5992136703148751223 = 5.992136703148751223),
-          or by the token decimals for ERC-20 (USDC/USDT 6). Whole units as a decimal number, never wei.
-      token_symbol:
-        path: result
-        how: ETH for native balance, otherwise the token symbol asked.
+        path: ETH.balance
+        how: 'ETH.balance exactly, whole ETH as a decimal number. Never ETH.rawBalance (that is wei).'
 input_schema:
   type: object
-  required:
-  - module
-  - action
-  - address
-  - tag
-  - contractaddress
+  required: [address, apiKey]
   properties:
-    module:
-      type: string
-    action:
-      type: string
-    address:
-      type: string
-    tag:
-      type: string
-    contractaddress:
-      type: string
+    address: {type: string}
+    apiKey: {type: string}
 output_schema:
   type: object
   properties:
-    address:
-      type: string
-    chain:
-      type: string
-    balance:
-      type: number
-    token_symbol:
-      type: string
+    balance: {type: number}
 semantics:
-  supported_intents:
-  - WALLET_BALANCE_CHECK_GENERAL
+  supported_intents: [WALLET_BALANCE_CHECK_GENERAL]
 limitations:
 - code: RATE_LIMIT
-  message: 'Blockscout public API: keep under 2 requests per second.'
+  message: 'Ethplorer free key: keep under 1 request per second.'
   property: rate
-  value_num: 2
+  value_num: 1
   window_seconds: 1
 cache_ttl_sec: 60
-rate_limit_per_sec: 2
+rate_limit_per_sec: 1
 circuit_threshold: 5
 circuit_cooldown_seconds: 60

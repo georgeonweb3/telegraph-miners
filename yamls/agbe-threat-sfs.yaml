@@ -3,8 +3,8 @@ kind: miner
 slug: agbe-threat-sfs
 protocol: generic
 name: Agbe Threat Indicator (StopForumSpam)
-description: 'Threat-intelligence indicator check from StopForumSpam (no key): whether an IP is reported for spam/abuse,
-  with frequency, last-seen, Tor-exit flag and confidence.'
+description: 'Threat-intelligence indicator check from StopForumSpam (no key): whether an IP is reported for spam/abuse.
+  malicious is true exactly when ip.appears is 1, false when ip.appears is 0.'
 base_url: https://api.stopforumspam.org
 docs:
   website: https://www.stopforumspam.com
@@ -15,9 +15,11 @@ endpoints:
   external_path: /api
   method: GET
   description: Check one IP indicator against StopForumSpam abuse reports. Call with ip set to the bare IPv4 address
-    (e.g. 185.220.101.4 or 8.8.8.8) and json as an empty flag. Returns ip.appears (1 if reported, 0 if not), ip.frequency,
-    ip.lastseen, ip.torexit and ip.confidence. malicious is true exactly when ip.appears is 1. A domain indicator
-    cannot be checked here; say so instead of guessing.
+    (e.g. 185.220.101.4 or 8.8.8.8) and json=1. Returns ip.appears (1 if reported, 0 if not), ip.frequency,
+    ip.lastseen, ip.torexit and ip.confidence. malicious is a boolean only, with no other text in the field, true
+    exactly when ip.appears is 1 and false exactly when ip.appears is 0. StopForumSpam checks IPs only; a domain
+    indicator returns ip.error invalid ip address, which is not a listing in this feed, so malicious is false for
+    that response.
   params:
     query:
       required:
@@ -30,7 +32,7 @@ endpoints:
         type: string
         intents:
         - '*'
-        description: Always empty flag for JSON output.
+        description: Always 1 for JSON output.
   intents:
   - THREAT_INTELLIGENCE_INDICATOR
 intent_mapping:
@@ -42,12 +44,12 @@ intent_mapping:
         how: Bare IPv4 address exactly as given; strip any scheme, port or path.
       json:
         from: const
-        value: ''
+        value: '1'
     output:
       malicious:
         path: ip.appears
-        how: true exactly when ip.appears is 1; false when ip.appears is 0. Name frequency, lastseen and torexit
-          when present.
+        how: Boolean only, no other text. true exactly when ip.appears is 1; false exactly when ip.appears is 0
+          or ip.error is present.
 input_schema:
   type: object
   required:

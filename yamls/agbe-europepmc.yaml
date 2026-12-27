@@ -2,21 +2,21 @@ version: '1'
 kind: miner
 slug: agbe-europepmc
 protocol: generic
-name: Agbe Academic Search (Crossref)
-description: 'Scholarly paper search from Crossref (no key): paper titles, DOIs and total matches for a topic.'
-base_url: https://api.crossref.org
+name: Agbe Academic Search (Europe PMC)
+description: 'Scholarly paper search from Europe PMC (no key): paper titles, DOIs and total matches for a topic.'
+base_url: https://www.ebi.ac.uk
 docs:
   website: https://europepmc.org
   documentation: https://europepmc.org/RestfulWebService
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /works
-  external_path: /works
+- path: /europepmc/webservices/rest/search
+  external_path: /europepmc/webservices/rest/search
   method: GET
-  description: Search scholarly works. query=topic keywords, rows=3, select=title,DOI,published. Returns message.total-results
-    and message.items[] each with title (list, first item is the title), DOI and published date-parts. answer names
-    each paper by title[0] and DOI; paper_titles are title[0] values in order; dois are DOI values in the same order;
-    total_matches is message.total-results exactly.
+  description: 'Search scholarly papers. query=topic keywords, format=json, pageSize=5, resultType=lite. Returns hitCount
+    and resultList.result[] each with title (plain string), doi and pubYear. answer names each paper by its title and
+    doi; paper_titles are the title values in order; dois are the doi values in the same order; total_matches is
+    hitCount exactly.'
   intents:
   - ACADEMIC_SEARCH_GENERAL
   params:
@@ -24,77 +24,70 @@ endpoints:
       required:
       - name: query
         type: string
-        intents:
-        - '*'
+        intents: ['*']
         description: Topic keywords.
-      - name: rows
-        type: integer
-        intents:
-        - '*'
-        description: Always 3.
-      - name: select
+      - name: format
         type: string
-        intents:
-        - '*'
-        description: Always title,DOI,published.
+        intents: ['*']
+        description: Always json.
+      - name: pageSize
+        type: integer
+        intents: ['*']
+        description: Always 5.
+      - name: resultType
+        type: string
+        intents: ['*']
+        description: Always lite.
 intent_mapping:
   ACADEMIC_SEARCH_GENERAL:
-    endpoint: /works
+    endpoint: /europepmc/webservices/rest/search
     input:
       query:
         from: query
-        how: Topic keywords, e.g. CRISPR gene editing.
-      rows:
+        how: Topic keywords exactly as asked, e.g. CRISPR gene editing.
+      format:
         from: const
-        value: 3
-      select:
+        value: json
+      pageSize:
         from: const
-        value: title,DOI,published
+        value: 5
+      resultType:
+        from: const
+        value: lite
     output:
       answer:
-        path: message.items
-        how: Written answer naming each paper by title[0] and DOI, plus total-results. Only items returned.
+        path: resultList.result
+        how: 'Written answer naming each returned paper by title and doi, plus hitCount total matches. Only papers returned.'
       paper_titles:
-        path: message.items
-        how: title[0] of each item, relevance order, verbatim.
+        path: resultList.result
+        how: title of each result, in order, verbatim.
       dois:
-        path: message.items
-        how: DOI of each item, same order.
+        path: resultList.result
+        how: doi of each result, same order.
       total_matches:
-        path: message.total-results
-        how: message.total-results exactly, as an integer.
+        path: hitCount
+        how: hitCount exactly, as an integer.
       brief:
-        path: message.total-results
+        path: hitCount
         how: One plain sentence of at most 80 characters stating how many papers match.
 input_schema:
   type: object
-  required:
-  - query
-  - rows
-  - select
+  required: [query, format, pageSize, resultType]
   properties:
-    query:
-      type: string
-    rows:
-      type: integer
-    select:
-      type: string
+    query: {type: string}
+    format: {type: string}
+    pageSize: {type: integer}
+    resultType: {type: string}
 output_schema:
   type: object
   properties:
-    answer:
-      type: string
-    paper_titles:
-      type: array
-    dois:
-      type: array
-    total_matches:
-      type: integer
-    brief:
-      type: string
+    answer: {type: string}
+    paper_titles: {type: array}
+    dois: {type: array}
+    total_matches: {type: integer}
+    brief: {type: string}
 semantics:
-  supported_intents:
-  - ACADEMIC_SEARCH_GENERAL
+  supported_intents: [ACADEMIC_SEARCH_GENERAL]
 limitations:
 - code: RATE_LIMIT
   message: 'Europe PMC public API: keep under 3 requests per second.'

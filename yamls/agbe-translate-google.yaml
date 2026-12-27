@@ -2,21 +2,21 @@ version: '1'
 kind: miner
 slug: agbe-translate-google
 protocol: generic
-name: Agbe Translation (MyMemory)
-description: 'Text translation from MyMemory (no key): translatedText for a source|target language pair.'
-base_url: https://api.mymemory.translated.net
+name: Agbe Translation (Apertium)
+description: 'Text translation from Apertium (no key, no quota): responseData.translatedText. Supported pairs include
+  English to Spanish, Catalan, Esperanto, Galician, Serbo-Croatian, and Spanish/Catalan to English.'
+base_url: https://apertium.org
 docs:
-  website: https://translate.google.com
-  documentation: https://translate.google.com
+  website: https://apertium.org
+  documentation: https://wiki.apertium.org/wiki/Apertium-apy
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /get
-  external_path: /get
+- path: /apy/translate
+  external_path: /apy/translate
   method: GET
-  description: Translate text. q=exact text, langpair=source|target codes (en English, es Spanish, fr French, de
-    German, pt Portuguese, it Italian, nl Dutch, yo Yoruba, ha Hausa, ig Igbo, ar Arabic, hi Hindi, ja Japanese,
-    ko Korean, zh Chinese, ru Russian). If source is unknown use en unless text is clearly another language. Returns
-    responseData.translatedText. translation is translatedText alone.
+  description: 'Translate text. q=exact text, langpair=source|target three-letter codes: English to Spanish eng|spa,
+    English to Catalan eng|cat, English to Esperanto eng|epo, English to Galician eng|glg, Spanish to English
+    spa|eng, Catalan to English cat|eng. Returns responseData.translatedText; translation is that text alone.'
   intents:
   - LANGUAGE_TRANSLATION_GENERAL
   params:
@@ -24,43 +24,47 @@ endpoints:
       required:
       - name: q
         type: string
-        intents:
-        - '*'
+        intents: ['*']
         description: Exact text to translate.
       - name: langpair
         type: string
-        intents:
-        - '*'
-        description: source|target codes, e.g. en|es.
+        intents: ['*']
+        description: 'Pair code: eng|spa Spanish, eng|cat Catalan, eng|epo Esperanto, eng|glg Galician, spa|eng or cat|eng into English.'
+intent_mapping:
+  LANGUAGE_TRANSLATION_GENERAL:
+    endpoint: /apy/translate
+    input:
+      q:
+        from: text
+        how: Exact text to translate, nothing added.
+      langpair:
+        from: target_language
+        how: 'Pair code for the target language: Spanish eng|spa, Catalan eng|cat, Esperanto eng|epo, Galician eng|glg, Serbo-Croatian eng|hbs; if the text is Spanish and target is English spa|eng, Catalan to English cat|eng.'
+    output:
+      translation:
+        path: responseData.translatedText
+        how: The translated text alone, no explanation or quotes.
+      brief:
+        path: responseData.translatedText
+        how: Translation itself if at most 80 characters, else its first 80 characters.
 input_schema:
   type: object
-  required:
-  - q
-  - langpair
+  required: [q, langpair]
   properties:
-    q:
-      type: string
-    langpair:
-      type: string
+    q: {type: string}
+    langpair: {type: string}
 output_schema:
   type: object
   properties:
-    translation:
-      type: string
-    target_language:
-      type: string
-    source_language:
-      type: string
-    brief:
-      type: string
+    translation: {type: string}
+    brief: {type: string}
 semantics:
-  supported_intents:
-  - LANGUAGE_TRANSLATION_GENERAL
+  supported_intents: [LANGUAGE_TRANSLATION_GENERAL]
   signal_mapping:
     label_field: translation
 limitations:
 - code: RATE_LIMIT
-  message: 'Public translate endpoint: keep under 2 requests per second.'
+  message: 'Apertium public API: keep under 2 requests per second.'
   property: rate
   value_num: 2
   window_seconds: 1
@@ -68,27 +72,3 @@ cache_ttl_sec: 86400
 rate_limit_per_sec: 2
 circuit_threshold: 5
 circuit_cooldown_seconds: 60
-intent_mapping:
-  LANGUAGE_TRANSLATION_GENERAL:
-    endpoint: /get
-    input:
-      q:
-        from: text
-        how: Exact text to translate, nothing added.
-      langpair:
-        from: target_language
-        how: 'source|target codes: target es/fr/de/pt/it/nl/yo/ha/ig/ar/hi/ja/ko/zh/ru/en per language asked; source
-          is the text language, en if English/unknown. Example en|es.'
-    output:
-      translation:
-        path: responseData.translatedText
-        how: The translated text alone, no explanation or quotes.
-      target_language:
-        path: responseData.translatedText
-        how: Language translated into, as asked.
-      source_language:
-        path: responseData.translatedText
-        how: Language translated from.
-      brief:
-        path: responseData.translatedText
-        how: Translation itself if at most 80 characters, else its first 80 characters.

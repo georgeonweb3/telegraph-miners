@@ -3,9 +3,8 @@ kind: miner
 slug: agbe-sec-edgar
 protocol: generic
 name: Agbe US Regulatory Filing Monitor (Federal Register)
-description: US federal regulatory document monitoring from the official Federal Register API (no key). Search by
-  term with a publication-date floor for the requested period; returns count of matching documents in that period
-  and the newest results with title, type, publication_date and html_url.
+description: 'US federal regulatory document count from the official Federal Register API (no key): documents matching
+  a term since a period start date.'
 base_url: https://www.federalregister.gov
 docs:
   website: https://www.federalregister.gov
@@ -15,14 +14,11 @@ endpoints:
 - path: /api/v1/documents.json
   external_path: /api/v1/documents.json
   method: GET
-  description: Search US Federal Register documents (rules, proposed rules, notices) for a company, product or concern
-    in a period. conditions[term] is short keywords (e.g. stablecoin, climate disclosure, PFAS, or a company name)
-    with no period words. conditions[publication_date][gte] is the period start date YYYY-MM-DD (last 12 months
-    or last year = today minus 12 months; last 6 months = minus 6; last 90 days = minus 90 days; last 30 days =
-    minus 30 days; last 5 years = minus 5 years). per_page=3, order=newest. Returns count (documents matching in
-    the period; filing_count is count exactly) and results newest first with title, type, publication_date, html_url,
-    abstract. filings are the result titles newest first; urls are their html_url in the same order. Only report
-    documents in results.
+  description: 'Count US Federal Register documents (rules, proposed rules, notices) matching a term in a period.
+    conditions[term]=short keywords naming the company, product or concern, no period words.
+    conditions[publication_date][gte]=period start date copied from this table: last 30 days = 2026-11-27; last 90
+    days = 2026-09-28; last 6 months = 2026-06-27; last 12 months or last year = 2025-12-27; last 5 years =
+    2021-12-27. per_page=1, order=newest, fields[]=title. Returns count: filing_count is count exactly.'
   intents:
   - REGULATORY_FILING_MONITOR_GENERAL
   params:
@@ -30,54 +26,66 @@ endpoints:
       required:
       - name: conditions[term]
         type: string
-        intents:
-        - '*'
+        intents: ['*']
         description: Short search keywords naming the company, product or concern. No period words.
       - name: conditions[publication_date][gte]
         type: string
-        intents:
-        - '*'
-        description: Period start date YYYY-MM-DD computed from the requested period.
+        intents: ['*']
+        description: 'Period start date copied from the table: last 30 days 2026-11-27, last 90 days 2026-09-28, last 6 months 2026-06-27, last 12 months/year 2025-12-27, last 5 years 2021-12-27.'
       - name: per_page
         type: integer
-        intents:
-        - '*'
-        description: Always 3.
+        intents: ['*']
+        description: Always 1.
       - name: order
         type: string
-        intents:
-        - '*'
+        intents: ['*']
         description: Always newest.
+      - name: fields[]
+        type: string
+        intents: ['*']
+        description: Always title.
+intent_mapping:
+  REGULATORY_FILING_MONITOR_GENERAL:
+    endpoint: /api/v1/documents.json
+    input:
+      conditions[term]:
+        from: entity
+        how: Short keywords naming the company, product or concern exactly, no period words.
+      conditions[publication_date][gte]:
+        from: period
+        how: 'Copy the date for the period from this table, do not compute: last 30 days = 2026-11-27; last 90 days = 2026-09-28; last 6 months = 2026-06-27; last 12 months or last year = 2025-12-27; last 5 years = 2021-12-27.'
+      per_page:
+        from: const
+        value: 1
+      order:
+        from: const
+        value: newest
+      fields[]:
+        from: const
+        value: title
+    output:
+      entity:
+        path: count
+        how: The entity searched, exactly as asked.
+      filing_count:
+        path: count
+        how: count exactly, as a number. Do not use total_pages.
 input_schema:
   type: object
-  required:
-  - conditions[term]
-  - conditions[publication_date][gte]
-  - per_page
-  - order
+  required: ['conditions[term]', 'conditions[publication_date][gte]', per_page, order, 'fields[]']
   properties:
-    conditions[term]:
-      type: string
-    conditions[publication_date][gte]:
-      type: string
-    per_page:
-      type: integer
-    order:
-      type: string
+    'conditions[term]': {type: string}
+    'conditions[publication_date][gte]': {type: string}
+    per_page: {type: integer}
+    order: {type: string}
+    'fields[]': {type: string}
 output_schema:
   type: object
   properties:
-    entity:
-      type: string
-    filing_count:
-      type: number
-    filings:
-      type: array
-    urls:
-      type: array
+    entity: {type: string}
+    filing_count: {type: number}
 semantics:
-  supported_intents:
-  - REGULATORY_FILING_MONITOR_GENERAL
+  supported_intents: [REGULATORY_FILING_MONITOR_GENERAL]
 limitations:
 - code: RATE_LIMIT
   message: 'Federal Register API: keep under 2 requests per second.'
@@ -88,33 +96,3 @@ cache_ttl_sec: 3600
 rate_limit_per_sec: 2
 circuit_threshold: 5
 circuit_cooldown_seconds: 60
-intent_mapping:
-  REGULATORY_FILING_MONITOR_GENERAL:
-    endpoint: /api/v1/documents.json
-    input:
-      conditions[term]:
-        from: entity
-        how: Short keywords naming company/product/concern, no period words.
-      conditions[publication_date][gte]:
-        from: period
-        how: 'Period start YYYY-MM-DD: last 12 months/year = today minus 12 months; 6 months minus 6; 90 days minus
-          90; 30 days minus 30; 5 years minus 5 years.'
-      per_page:
-        from: const
-        value: 3
-      order:
-        from: const
-        value: newest
-    output:
-      entity:
-        path: results
-        how: The entity searched, exactly as asked.
-      filing_count:
-        path: count
-        how: count exactly, as a number.
-      filings:
-        path: results
-        how: title of each result, newest first.
-      urls:
-        path: results
-        how: html_url of each result, same order.

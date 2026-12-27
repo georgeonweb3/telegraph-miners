@@ -2,83 +2,81 @@ version: '1'
 kind: miner
 slug: agbe-news-gdelt
 protocol: generic
-name: Agbe News Search (Hacker News Algolia)
-description: 'Recent news/story search from the Hacker News Algolia API (no key): newest stories matching topic
-  keywords with titles, urls and dates.'
-base_url: https://hn.algolia.com
+name: Agbe News Search (Bing News RSS)
+description: 'Latest news search from Bing News RSS (no key): newest headlines matching a topic, with outlet, date and link.'
+base_url: https://www.bing.com
 docs:
-  website: https://www.gdeltproject.org
-  documentation: https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/
+  website: https://www.bing.com/news
+  documentation: https://www.bing.com/news
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /api/v1/search_by_date
-  external_path: /api/v1/search_by_date
+- path: /news/search
+  external_path: /news/search
   method: GET
-  description: Search recent news stories. query=short topic keywords from the question, tags=story, hitsPerPage=5.
-    Returns hits[] each with title, url, author, created_at and points, newest first. Use only hits whose title
-    is actually about the query topic; ignore off-topic keyword matches. Answer the question directly in the first
-    sentence from the newest relevant headlines, then name up to 5 of them with their created_at dates. result_count
-    is how many headlines you cite; sources are their url fields (use https://news.ycombinator.com/item?id=<objectID>
-    when url is null). Never invent a headline or date.
+  description: 'Search latest news. q=short topic keywords from the question (entity/event names only, e.g. ethereum, Nigeria
+    economy), format=rss, count=5. Returns RSS XML with up to 5 item elements, newest first; each item has title, link, description,
+    pubDate and News:Source. Answer directly: first sentence states the newest development from item 1 title+description,
+    then list the other item titles with their pubDate and source. Cite every item returned; do not skip items and do not
+    invent headlines, dates or sources.'
   intents:
   - NEWS_SEARCH_GENERAL
   params:
     query:
       required:
-      - name: query
+      - name: q
         type: string
         intents:
         - '*'
         description: Short news topic keywords only.
-      - name: tags
+      - name: format
         type: string
         intents:
         - '*'
-        description: Always story.
-      - name: hitsPerPage
+        description: Always rss.
+      - name: count
         type: integer
         intents:
         - '*'
         description: Always 5.
 intent_mapping:
   NEWS_SEARCH_GENERAL:
-    endpoint: /api/v1/search_by_date
+    endpoint: /news/search
     input:
-      query:
+      q:
         from: query
         how: Short topic keywords only, not the whole question.
-      tags:
+      format:
         from: const
-        value: story
-      hitsPerPage:
+        value: rss
+      count:
         from: const
         value: 5
     output:
       answer:
-        path: hits
-        how: First sentence answers the question directly. Then name up to 5 newest hits whose title matches the
-          topic, with created_at dates. Skip off-topic hits.
+        path: item
+        how: 'First sentence: newest development from the first item title and description. Then list all returned item titles
+          with pubDate and News:Source.'
       result_count:
-        path: hits
-        how: Number of headlines cited, at most 5.
+        path: item
+        how: Number of item elements returned and cited, at most 5.
       sources:
-        path: hits
-        how: 'One URL per cited hit: its url, or the HN item URL from objectID if url is null.'
+        path: item
+        how: One link URL per cited item, exactly as returned.
       brief:
-        path: hits.0.title
-        how: One plain sentence of at most 80 characters answering the question from the newest relevant headline.
+        path: item.0.title
+        how: 'One plain sentence of at most 80 characters: the newest headline, shortened if needed.'
 input_schema:
   type: object
   required:
-  - query
-  - tags
-  - hitsPerPage
+  - q
+  - format
+  - count
   properties:
-    query:
+    q:
       type: string
-    tags:
+    format:
       type: string
-    hitsPerPage:
+    count:
       type: integer
 output_schema:
   type: object

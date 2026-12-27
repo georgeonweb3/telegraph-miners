@@ -2,101 +2,81 @@ version: '1'
 kind: miner
 slug: agbe-chat-pollinations
 protocol: generic
-name: Agbe Chat Answer (Wikipedia Search)
-description: 'Chat answer grounded in Wikipedia search (no key): reply from returned snippets, verdict for will-X-happen
-  questions.'
-base_url: https://en.wikipedia.org
+name: Agbe Chat Answer (Hacker News Search)
+description: 'Chat answer with Hacker News story-search context (no key): reply answers the message directly, using
+  returned hit titles when relevant and general knowledge otherwise; verdict for will-X-happen questions.'
+base_url: https://hn.algolia.com
 docs:
-  website: https://pollinations.ai
-  documentation: https://pollinations.ai/
+  website: https://hn.algolia.com/api
+  documentation: https://hn.algolia.com/api
   repository: https://github.com/georgeonweb3/telegraph-miners
 endpoints:
-- path: /w/api.php
-  external_path: /w/api.php
+- path: /api/v1/search
+  external_path: /api/v1/search
   method: GET
-  description: Search Wikipedia for the message topic. action=query, list=search, srsearch=short keywords from the
-    message, format=json, srlimit=5. Returns query.search[] title/snippet. reply answers the message directly in
-    one paragraph from snippets only; for a will-X-happen question lead with Likely, Unlikely or Uncertain and set
-    verdict to that word; brief is one sentence at most 80 characters.
+  description: Search Hacker News stories for the message topic. Call with query set to 2-4 short topic keywords
+    from the message (not the whole sentence), tags=story, hitsPerPage=5. Returns hits with title, url and created_at;
+    hits may be empty or off-topic, and that never blocks the answer. reply answers the message directly in one
+    paragraph, using hit titles only when they are relevant and general knowledge otherwise; for a will-X-happen
+    question lead the reply with Likely, Unlikely or Uncertain and set verdict to that exact word; brief is one
+    plain sentence of at most 80 characters answering the message.
   intents:
   - CHAT_COMPLETION_GENERAL
   params:
     query:
       required:
-      - name: action
+      - name: query
         type: string
         intents:
         - '*'
-        description: Always query.
-      - name: list
+        description: 2-4 short topic keywords from the message, e.g. Bitcoin price.
+      - name: tags
         type: string
         intents:
         - '*'
-        description: Always search.
-      - name: srsearch
+        description: Always story.
+      - name: hitsPerPage
         type: string
-        intents:
-        - '*'
-        description: Short keywords from the message.
-      - name: format
-        type: string
-        intents:
-        - '*'
-        description: Always json.
-      - name: srlimit
-        type: integer
         intents:
         - '*'
         description: Always 5.
 intent_mapping:
   CHAT_COMPLETION_GENERAL:
-    endpoint: /w/api.php
+    endpoint: /api/v1/search
     input:
-      action:
-        from: const
-        value: query
-      list:
-        from: const
-        value: search
-      srsearch:
+      query:
         from: message
-        how: Short keywords from the message, not the whole sentence.
-      format:
+        how: 2-4 short topic keywords from the message, not the whole sentence.
+      tags:
         from: const
-        value: json
-      srlimit:
+        value: story
+      hitsPerPage:
         from: const
-        value: 5
+        value: '5'
     output:
       reply:
-        path: query.search
-        how: One paragraph answering the message from snippets only; lead with Likely/Unlikely/Uncertain for will-X-happen
-          questions.
+        path: hits
+        how: One paragraph answering the message directly; use hit titles only when relevant, general knowledge
+          otherwise. Lead with Likely, Unlikely or Uncertain for will-X-happen questions.
       verdict:
-        path: query.search
-        how: Exactly one of Likely, Unlikely, Uncertain.
+        path: hits
+        how: Exactly one of Likely, Unlikely, Uncertain, matching the word the reply leads with.
       brief:
-        path: query.search.0.title
-        how: One plain sentence of at most 80 characters answering the message.
+        path: hits.0.title
+        how: One plain sentence of at most 80 characters answering the message, not a copied headline.
 input_schema:
   type: object
   required:
-  - action
-  - list
-  - srsearch
-  - format
-  - srlimit
+  - hitsPerPage
+  - query
+  - tags
   properties:
-    action:
+    query:
       type: string
-    list:
+    tags:
       type: string
-    srsearch:
+    hitsPerPage:
       type: string
-    format:
-      type: string
-    srlimit:
-      type: integer
 output_schema:
   type: object
   properties:
@@ -111,11 +91,11 @@ semantics:
   - CHAT_COMPLETION_GENERAL
 limitations:
 - code: RATE_LIMIT
-  message: Keep under 1 request(s) per second to this free public API.
+  message: Keep under 2 request(s) per second to this free public API.
   property: rate
-  value_num: 1
+  value_num: 2
   window_seconds: 1
 cache_ttl_sec: 0
-rate_limit_per_sec: 1
+rate_limit_per_sec: 2
 circuit_threshold: 5
 circuit_cooldown_seconds: 60
